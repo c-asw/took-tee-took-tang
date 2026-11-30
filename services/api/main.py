@@ -5,6 +5,7 @@ import asyncio
 import logging
 import sys
 import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -16,7 +17,7 @@ from fastapi.responses import JSONResponse  # noqa: E402
 
 from config import load_settings  # noqa: E402
 from imaging import ImageRejected, PreparedImage, prepare  # noqa: E402
-from jobs import Job, JobStore, item_view, job_view  # noqa: E402
+from jobs import Job, JobStore, build_plan, item_view, job_view  # noqa: E402
 from ollama_client import ModelError, OllamaClient  # noqa: E402
 from registry import CONDITIONS, WASTE_CODES, load_registry, normalize_text  # noqa: E402
 from rules import (  # noqa: E402
@@ -30,7 +31,7 @@ from rules import (  # noqa: E402
     requires_condition,
     site_point_view,
 )
-from schemas import ItemPatch, SetType, WasteCode  # noqa: E402
+from schemas import ItemPatch, ManualItemInput, SetType, WasteCode  # noqa: E402
 from vision import VisionPipeline, load_prompts  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -299,3 +300,40 @@ async def dropoffs(
         cond_th = f" สภาพ{CONDITION_LABELS[cond]}" if cond else ""
         response["note_th"] = f"ยังไม่มีจุดที่รับ{registry.waste_names[code]}{cond_th} ใน{area_th}"
     return response
+
+
+# ---------- plan & manual items ----------
+
+@app.get("/v1/analyses/{analysis_id}/plan")
+async def plan(analysis_id: str) -> dict[str, Any]:
+    return build_plan(registry, require_job(analysis_id))
+
+
+MAX_MANUAL_ITEMS = 30
+
+
+@app.put("/v1/analyses/{analysis_id}/manual-items/{client_uuid}")
+async def put_manual_item(analysis_id: str, client_uuid: str, body: ManualItemInput = Body(...)) -> dict[str, Any]:
+    try:
+        key = str(uuid.UUID(client_uuid))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="client_uuid ต้องเป็น UUID")
+    job = require_job(analysis_id)
+    if job.status != "completed":
+        raise HTTPException(status_code=409, detail="เพิ่มชิ้นได้หลังวิเคราะห์เสร็จแล้วเท่านั้น")
+    existing_id = job.manual.get(key)
+    if existing_id:
+        item = job.find_item(existing_id)
+        assert item is not None
+        if item["waste_type_code"] != body.waste_type_code:
+            item["waste_type_code"] = body.waste_type_code
+            item["condition"] = None
+        item["bbox"] = body.bbox
+        return item_view(registry, job, item)
+    if len(job.manual) >= MAX_MANUAL_ITEMS:
+        raise HTTPException(status_code=422, detail=f"เพิ่มชิ้นเองได้ไม่เกิน {MAX_MANUAL_ITEMS} ชิ้นต่องาน")
+    item = {"item_id": f"user-{key}", "waste_type_code": body.waste_type_code, "condition": None,
+            "bbox": body.bbox, "origin": "user", "model_waste_type_code": None, "client_uuid": key}
+    job.items.append(item)
+    job.manual[key] = item["item_id"]
+    return item_view(registry, job, item)

@@ -23,14 +23,25 @@ class InvalidModelJSON(Exception):
 
 
 class OllamaClient:
-    def __init__(self, base_url: str, model: str, client: httpx.AsyncClient | None = None):
+    def __init__(self, base_url: str, model: str, client: httpx.AsyncClient | None = None,
+                 keep_alive: int | str = -1):
         self.base_url = base_url
         self.model = model
+        self.keep_alive = keep_alive
         self._client = client or httpx.AsyncClient(base_url=base_url)
         self._tags_cache: tuple[float, bool] | None = None
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+    async def warm_up(self, timeout: float = 120.0) -> bool:
+        """Load the model into memory now and pin it for keep_alive (an empty prompt only loads)."""
+        try:
+            resp = await self._client.post("/api/generate", json={"model": self.model, "keep_alive": self.keep_alive},
+                                           timeout=httpx.Timeout(timeout, connect=3.0))
+            return resp.status_code == 200
+        except httpx.HTTPError:
+            return False
 
     async def model_available(self, ttl: float = 5.0) -> bool:
         now = time.monotonic()
@@ -62,7 +73,7 @@ class OllamaClient:
             "model": self.model,
             "stream": False,
             "format": schema,
-            "keep_alive": "30m",
+            "keep_alive": self.keep_alive,
             "options": {"temperature": 0, "seed": 0, "num_predict": num_predict, "num_ctx": num_ctx},
             "messages": [
                 {"role": "system", "content": system},

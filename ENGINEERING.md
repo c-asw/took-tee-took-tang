@@ -5,10 +5,16 @@
 ### รันอย่างไร
 - Native: `cd services/api && python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000`
 - Compose: `docker compose up --build` (API อย่างเดียว: `docker compose up -d --build api`) เปิดให้เครื่อง FE ผ่าน Tailscale ด้วย `BIND_IP=<tailscale-ip> docker compose up -d api`
-- Env: `OLLAMA_BASE_URL` (native ค่าเริ่มต้น `http://127.0.0.1:11436`, compose `http://host.docker.internal:11436`), `OLLAMA_MODEL` (`qwen3-vl:4b-instruct-q4_K_M`), `PROMPT_DIR` (image ตั้ง `/prompts`; checkout ไล่หา `prompts/` ขึ้นไปทุกระดับจาก `services/api`), `REFERENCE_DIR` (ค่าเริ่มต้น `services/api/reference`), `ANALYSIS_DEADLINE_S` 150, `MODEL_CALL_TIMEOUT_S` 90
+- Env: `OLLAMA_BASE_URL` (native ค่าเริ่มต้น `http://127.0.0.1:11436`, compose `http://host.docker.internal:11436`), `OLLAMA_MODEL` (`qwen3-vl:4b-instruct-q4_K_M`), `PROMPT_DIR` (image ตั้ง `/prompts`; checkout ไล่หา `prompts/` ขึ้นไปทุกระดับจาก `services/api`), `REFERENCE_DIR` (ค่าเริ่มต้น `services/api/reference`), `ANALYSIS_DEADLINE_S` 150, `MODEL_CALL_TIMEOUT_S` 90, `OLLAMA_KEEP_ALIVE` (ค่าเริ่มต้น `-1` = ค้างโมเดลไว้ในหน่วยความจำตลอด, ตั้ง `30m` หรือ `0` ได้)
 - Unit + contract tests: `cd services/api && .venv/bin/pip install pyyaml jsonschema && .venv/bin/python -m pytest -q` (33 tests ใช้ VisionPipeline จริงคุยกับ Ollama จำลองผ่าน httpx.MockTransport และตรวจทุก response กับ `contracts/openapi.yaml`)
 - ตรวจสัญญากับ API ที่รันอยู่จริงด้วยรูปจริง: `services/api/.venv/bin/python tools/contract_smoke.py <photo> http://100.78.231.74:8000` (หรือผ่าน proxy เว็บ `http://127.0.0.1:3000/api`) ผล 11:16 น. ผ่าน Tailscale: 21/21 ผ่าน, T12 วิเคราะห์เสร็จ 5.6 s
 - ลองรูปจริง: `services/api/.venv/bin/python tools/try_analysis.py <photo> bkk-bang-na [http://127.0.0.1:3000/api]`
+
+### ก่อนพรีเซนต์ (ให้โมเดลพร้อมตลอด)
+- API โหลดโมเดลทันทีตอนเริ่ม (log `model warm-up ok`) และส่ง `keep_alive: -1` ทุกคำขอ โมเดลจึงไม่ถูกปลดจากหน่วยความจำ ตรวจได้ด้วย `curl -s http://127.0.0.1:11436/api/ps` ช่อง `expires_at` ต้องเป็นปีไกลมาก (ทดสอบ 11:31 น. ได้ปี 2319)
+- กันเครื่อง BE sleep ระหว่างเดโม: `caffeinate -dimsu` ทิ้งไว้ใน terminal
+- Ollama บนเครื่องนี้รันมือจาก `~/ai-skill-war/AI-DLC-AIWAR-e2e-review/accuracy-loop/runtime/ollama-0.40.17/ollama serve` ด้วย `OLLAMA_HOST=127.0.0.1:11436` และ `OLLAMA_MODELS=<runtime>/models` ไม่มี launchd ถ้าเครื่องรีบูตต้องเปิดเองด้วยค่าเดิม แล้ว `docker compose restart api` เพื่อ warm-up ใหม่
+- คืนหน่วยความจำหลังเดโม: `curl -s http://127.0.0.1:11436/api/generate -d '{"model":"qwen3-vl:4b-instruct-q4_K_M","keep_alive":0}'`
 
 ### โครงสร้าง
 | ไฟล์ | หน้าที่ |

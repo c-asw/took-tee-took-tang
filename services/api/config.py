@@ -25,6 +25,14 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _keep_alive(raw: str) -> int | str:
+    """Ollama keep_alive: a plain number is seconds (negative = keep loaded forever), else a duration like '30m'."""
+    try:
+        return int(raw)
+    except ValueError:
+        return raw
+
+
 def _has_prompts(directory: Path) -> bool:
     return all((directory / name).is_file() for name in PROMPT_FILES)
 
@@ -62,6 +70,7 @@ class Settings:
     num_predict: int
     num_ctx: int
     json_attempts: int
+    keep_alive: int | str
 
 
 def load_settings() -> Settings:
@@ -78,4 +87,5 @@ def load_settings() -> Settings:
         num_predict=_env_int("OLLAMA_NUM_PREDICT", 1200),
         num_ctx=_env_int("OLLAMA_NUM_CTX", 8192),
         json_attempts=_env_int("MODEL_JSON_ATTEMPTS", 2),
+        keep_alive=_keep_alive(os.environ.get("OLLAMA_KEEP_ALIVE", "-1")),
     )

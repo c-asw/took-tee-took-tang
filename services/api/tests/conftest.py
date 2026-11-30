@@ -29,9 +29,13 @@ class ScriptedOllama:
     def __init__(self):
         self.replies: list = []
         self.requests: list[dict] = []
+        self.warmups: list[dict] = []
         self.models = [main.settings.model]
 
     def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/generate":
+            self.warmups.append(json.loads(request.content))
+            return httpx.Response(200, json={"model": self.models[0], "done": True})
         if request.url.path == "/api/tags":
             return httpx.Response(200, json={"models": [{"name": m, "model": m} for m in self.models]})
         body = json.loads(request.content)
@@ -54,7 +58,8 @@ def ollama():
 def client(ollama):
     transport = httpx.MockTransport(ollama.handler)
     oc = OllamaClient(main.settings.ollama_base_url, main.settings.model,
-                      httpx.AsyncClient(base_url=main.settings.ollama_base_url, transport=transport))
+                      httpx.AsyncClient(base_url=main.settings.ollama_base_url, transport=transport),
+                      keep_alive=main.settings.keep_alive)
     main.state.client = oc
     main.state.pipeline = VisionPipeline(main.settings, oc)
     main.state.model_lock = asyncio.Semaphore(1)

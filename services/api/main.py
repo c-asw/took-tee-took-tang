@@ -31,7 +31,8 @@ from rules import (  # noqa: E402
     requires_condition,
     site_point_view,
 )
-from schemas import ItemPatch, ManualItemInput, SetType, WasteCode  # noqa: E402
+from mappoints import KINDS, build_map_points, kinds_block  # noqa: E402
+from schemas import ItemPatch, ManualItemInput, MapKind, SetType, WasteCode  # noqa: E402
 from vision import VisionPipeline, load_prompts  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -83,7 +84,7 @@ async def _warm_up() -> None:
              int((time.monotonic() - t0) * 1000), settings.keep_alive)
 
 
-app = FastAPI(title="ถูกที่ถูกทาง API", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="ถูกที่ถูกทาง API", version="1.2.0", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -146,6 +147,24 @@ async def directory() -> dict[str, Any]:
 @app.get("/v1/material-sites")
 async def material_sites() -> dict[str, Any]:
     return {"points": registry.material_sites}
+
+
+MAP_POINTS = build_map_points(registry)
+MAP_KINDS = kinds_block(registry)
+
+
+@app.get("/v1/map-points")
+async def map_points(
+    area_id: str | None = Query(None),
+    kind: list[MapKind] | None = Query(None),
+) -> dict[str, Any]:
+    """Every registry point for one map. Display only; item eligibility stays in /v1/dropoffs."""
+    if area_id is not None and area_id not in registry.area_by_id:
+        raise HTTPException(status_code=422, detail=f"ไม่รู้จักพื้นที่ area_id={area_id}")
+    kinds = set(kind or KINDS)
+    points = [p for p in MAP_POINTS if p["kind"] in kinds and (area_id is None or p["area_id"] == area_id)]
+    counts = {k: sum(1 for p in points if p["kind"] == k) for k in KINDS if k in kinds}
+    return {"points": points, "counts": counts, "kinds": MAP_KINDS}
 
 
 # ---------- analyses ----------

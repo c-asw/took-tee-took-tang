@@ -11,6 +11,7 @@ WasteCode = Literal[
     "battery_unknown", "battery_other_unknown", "battery_alkaline", "battery_rechargeable",
     "battery_lithium", "mobile_phone", "light_bulb", "medical_sharps",
 ]
+MapKind = Literal["district_office", "material_site", "demo_dropoff", "operator", "hazardous_point"]
 Condition = Literal["normal", "swollen", "broken", "clean_dry", "soiled"]
 
 

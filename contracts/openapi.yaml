@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ถูกที่ถูกทาง API
-  version: 1.1.0
+  version: 1.2.0
 servers:
 - url: /
 paths:
@@ -544,6 +544,82 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Site'
+  /v1/map-points:
+    get:
+      description: Every registry point for one map (district offices, Greener Bangkok material sites, demo
+        drop-offs, the AIS operator and PCD 2020 community hazardous-waste points). Display only; listing a point
+        does not mean it accepts a given item. Item eligibility stays in /v1/dropoffs.
+      parameters:
+      - in: query
+        name: area_id
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: kind
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/MapKind'
+      responses:
+        '200':
+          description: map points with source per point
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - points
+                - counts
+                - kinds
+                properties:
+                  points:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MapPoint'
+                  kinds:
+                    description: Thai label, caveat (note_th) and source per kind; show the caveat with the pins
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - kind
+                      - label_th
+                      - note_th
+                      - source_url
+                      properties:
+                        kind:
+                          $ref: '#/components/schemas/MapKind'
+                        label_th:
+                          type: string
+                        note_th:
+                          type: string
+                        source_url:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                  counts:
+                    type: object
+                    additionalProperties:
+                      type: integer
+        '422':
+          description: unknown area or kind
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - type: string
+                    - type: array
+                      items:
+                        type: object
 components:
   schemas:
     WasteCode:
@@ -846,3 +922,94 @@ components:
         source_url: *id002
         type:
           const: material_site
+    MapKind:
+      type: string
+      enum:
+      - district_office
+      - material_site
+      - demo_dropoff
+      - operator
+      - hazardous_point
+    MapPoint:
+      type: object
+      required:
+      - point_id
+      - kind
+      - name_th
+      - lat
+      - lng
+      - district_th
+      - area_id
+      - is_demo
+      - source_url
+      - source_th
+      - accepts_th
+      - directions_label_th
+      properties:
+        point_id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/MapKind'
+        name_th:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+        district_th:
+          anyOf:
+          - type: string
+          - type: 'null'
+        area_id:
+          description: one of the 5 service areas, null when the district has no demo rules
+          anyOf:
+          - type: string
+          - type: 'null'
+        is_demo:
+          type: boolean
+        pin_type:
+          anyOf:
+          - type: string
+            enum:
+            - hazardous
+            - recycling
+            - mixed_collection
+          - type: 'null'
+        source_url:
+          description: null only for demo points
+          anyOf:
+          - type: string
+          - type: 'null'
+        source_th:
+          type: string
+        accepts_th:
+          description: what the source lists for this point, in Thai; not a confirmation for a specific item
+          type: array
+          items:
+            type: string
+        directions_label_th:
+          type: string
+        note_th:
+          type: string
+        telephone:
+          type: string
+        project:
+          type: string
+        materials_th:
+          type: array
+          items:
+            type: string
+        accepts:
+          type: array
+          items:
+            type: object
+            required:
+            - waste_type_code
+            - conditions
+            properties:
+              waste_type_code:
+                $ref: '#/components/schemas/WasteCode'
+              conditions:
+                type: array
+                items:
+                  type: string

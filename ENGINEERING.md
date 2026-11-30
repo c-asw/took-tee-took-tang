@@ -34,6 +34,15 @@
 ### สำหรับ FE: พฤติกรรมและ field นอก contract
 `contracts/openapi.yaml` ยังเป็นสัญญาหลัก API ไม่ได้เปลี่ยน field หรือ enum ที่มีอยู่ แต่ใส่ field เพิ่มใน response และมีพฤติกรรมที่สัญญาไม่ได้เขียนไว้ตามด้านล่าง ตัวอย่าง JSON ทุกตัวในหัวข้อนี้ดึงจาก API จริงเมื่อ 30 พ.ย. 2569
 
+#### เปลี่ยนใน contract 1.2.0 (30 พ.ย. 2569 13:50 น.)
+- เพิ่มชนิด `medical_sharps` ("เข็มฉีดยาและของมีคมทางการแพทย์") ใน `WasteCode` ได้ `guidance.kind: "dropoff"`, `bin_code: null`, `question: null` และ `guidance.note_th` บอกวิธีเก็บแบบขยะติดเชื้อ ค้นจุดรับได้ `items: []` พร้อม `note_th` และอยู่ใน `plan.unmatched` เสมอ ถ้า type หรือ dropdown "แก้ชนิด" สร้างจาก enum ต้องเพิ่มชนิดนี้
+- เพิ่ม `GET /v1/map-points?area_id=&kind=` คืนทุกจุดสำหรับแผนที่เดียวใน `points` (array) พร้อม `counts` ต่อชนิด และ `kinds` (ชื่อไทย คำเตือน และแหล่งที่มาต่อชนิด ให้แสดงคำเตือนคู่กับหมุด)
+  - `kind`: `district_office` 50, `material_site` 147, `demo_dropoff` 15, `operator` 1 (AIS), `hazardous_point` 1,510 (กรมควบคุมมลพิษ 2563 จาก `references/bkk_hazardous_waste_dropoff.xlsx` เฉพาะแถวที่มีพิกัด ตัดสำนักงานเขตที่ซ้ำออก)
+  - ทุกจุดมี `point_id`, `kind`, `name_th`, `lat`, `lng`, `district_th`, `area_id` (null ถ้าไม่อยู่ใน 5 เขตสาธิต), `is_demo`, `source_url` (null เฉพาะจุดสาธิต), `source_th`, `accepts_th`, `directions_label_th` ("ดูเส้นทางสาธิต" สำหรับจุดสาธิต)
+  - ทั้งกรุงเทพฯ ราว 1.1 MB ให้กรองด้วย `area_id` (บางนาราว 30 KB) หรือ `kind` (ส่งได้หลายค่า `?kind=demo_dropoff&kind=operator`)
+  - ใช้แสดงผลอย่างเดียว การอยู่บนแผนที่ไม่ได้แปลว่ารับชิ้นนั้น การคัดจุดที่รับชิ้นนี้ยังใช้ `/v1/dropoffs` เหมือนเดิม จุด `hazardous_point` จึงไม่ถูกเสนอเป็นจุดรับแบตบวมหรือเข็ม
+- API ไม่ได้ gzip response เพราะ proxy ฝั่ง FE ที่คัด header ต่ออาจส่ง `content-encoding` ผิดกับ body ที่ถอดแล้ว
+
 #### พฤติกรรมที่ต้องทำตาม
 1. `POST /v1/analyses` คืน `status_url` เป็น `/v1/analyses/{id}` เสมอ browser เติม `/api` เองครั้งเดียว
 2. ภาพที่ไม่มีขยะได้ `status: completed` + `items: []` ส่วนงานล้มได้ `status: failed` + `error {message, retryable, detail}` จะลองใหม่ต้อง POST งานใหม่ ค่า `detail` ที่เป็นไปได้คือ `ollama_unreachable`, `model_timeout`, `model_invalid_output`, `model_not_found`, `analysis_timeout`, `internal_error:*`

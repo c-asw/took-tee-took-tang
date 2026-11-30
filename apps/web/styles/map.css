@@ -60,7 +60,10 @@
   --pin-bg: var(--paper);
   --pin-fg: var(--ink);
   --pin-ring: var(--ink);
-  position: relative;
+  /* No `position` here: MapLibre's `.maplibregl-marker` sets `position: absolute; top: 0; left: 0`
+     and places the pin with a transform. Overriding it puts pins back in normal flow, so each one
+     is shifted by the pins before it and slides off its coordinate while zooming. The absolute
+     position is also the containing block for `.map-pin__tag`. */
   display: grid;
   place-items: center;
   width: 44px;

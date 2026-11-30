@@ -8,7 +8,21 @@ import { Chip, ChipButton } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
 import { Select } from "@/components/ui/Select";
 import { api, describeError } from "@/lib/api";
-import { haversineKm, nearestByCentroid, sameDistrict, searchKey, type LatLng } from "@/lib/geo";
+import { GeoProblem } from "@/components/geo/GeoProblem";
+import { COARSE_ACCURACY_M, formatAccuracy, useGeolocation, type GeoFix, type GeoStatus } from "@/components/geo/useGeolocation";
+import {
+  estimateDistrict,
+  formatKm,
+  haversineKm,
+  nearestPoints,
+  sameDistrict,
+  searchKey,
+  suggestArea,
+  type DistrictGuess,
+  type LatLng,
+} from "@/lib/geo";
+import { PinGlyph } from "./PinGlyph";
+import { SOURCE_LABEL } from "./pins";
 import { conditionLabel, registryMaterialFor, SHORT_WASTE_LABELS } from "@/lib/labels";
 import { fromDropoff, fromOffice, fromOperator, fromRecycling, fromSite, telHref, type MapPoint } from "@/lib/points";
 import { BIN_INFO } from "@/lib/labels";
@@ -20,7 +34,11 @@ import "@/styles/mappage.css";
 
 type Mode = { kind: "loading" } | { kind: "explore" } | { kind: "item"; analysisId: string; itemId: string };
 type Filter = "all" | "registry" | "demo" | "office";
-type GeoState = "idle" | "asking" | "granted" | "denied" | "unavailable" | "insecure";
+
+/** Explore scope value for "points around me, any district". */
+const NEAR = "near";
+/** Demo points only make sense when a service area is this close to the person. */
+const DEMO_AREA_RADIUS_KM = 10;
 
 interface Section {
   key: Exclude<Filter, "all"> | "operator";
@@ -64,8 +82,8 @@ export function MapClient() {
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [geo, setGeo] = useState<GeoState>("idle");
-  const [userLoc, setUserLoc] = useState<LatLng | null>(null);
+  const geo = useGeolocation({ auto: true });
+  const userLoc: LatLng | null = useMemo(() => (geo.fix ? { lat: geo.fix.lat, lng: geo.fix.lng } : null), [geo.fix]);
 
   // Item
   const [job, setJob] = useState<Job | null>(null);
@@ -96,28 +114,17 @@ export function MapClient() {
       .catch((error) => setRefError(`โหลดทะเบียนจุดรับไม่สำเร็จ: ${describeError(error)}`));
   }, []);
 
+  const { locate } = geo;
   const requestLocation = useCallback(() => {
-    if (!window.isSecureContext) {
-      setGeo("insecure");
-      return;
-    }
-    if (!("geolocation" in navigator)) {
-      setGeo("unavailable");
-      return;
-    }
-    setGeo("asking");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setUserLoc({ lat: position.coords.latitude, lng: position.coords.longitude });
-        setGeo("granted");
-      },
-      (error) => {
-        setGeo(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable");
-        requestAnimationFrame(() => areaSelectRef.current?.focus());
-      },
-      { enableHighAccuracy: false, timeout: 12_000, maximumAge: 60_000 },
-    );
-  }, []);
+    void locate("user").then((fix) => {
+      if (fix) {
+        // A tap on "my location" means: show what is around me.
+        setAreaPicked(false);
+        return;
+      }
+      requestAnimationFrame(() => areaSelectRef.current?.focus());
+    });
+  }, [locate]);
 
   // Mount: read the URL once (works with a statically prerendered page).
   useEffect(() => {
@@ -174,24 +181,42 @@ export function MapClient() {
     setAreaId(known(urlArea) ?? known(session.recallArea()) ?? areas[0]?.area_id ?? "");
   }, [mode, areas, areaId, urlArea]);
 
-  // With a location and no explicit pick on this page, use the nearest service area.
+  // With a real location and no explicit pick on this page, list what is around the person, any district.
   useEffect(() => {
-    if (mode.kind !== "explore" || !areas || !userLoc || areaPicked) return;
-    const nearest = nearestByCentroid(areas, userLoc);
-    if (nearest) setAreaId(nearest.area_id);
-  }, [mode, areas, userLoc, areaPicked]);
+    if (mode.kind !== "explore" || !userLoc || areaPicked) return;
+    setAreaId(NEAR);
+  }, [mode, userLoc, areaPicked]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const activeAreaId = mode.kind === "item" ? job?.area_id ?? "" : areaId;
+  const nearScope = mode.kind === "explore" && areaId === NEAR && Boolean(userLoc);
+  const guess: DistrictGuess | null = useMemo(
+    () => (userLoc && offices?.length ? estimateDistrict(offices, userLoc) : null),
+    [userLoc, offices],
+  );
+  // Service area whose demo points are worth showing next to the person (their own, or one close by).
+  const nearDemoArea = useMemo(() => {
+    if (!nearScope || !areas || !userLoc) return null;
+    const suggestion = suggestArea(areas, offices ?? [], userLoc);
+    return suggestion && (suggestion.inServiceArea || suggestion.areaKm <= DEMO_AREA_RADIUS_KM) ? suggestion.area : null;
+  }, [nearScope, areas, offices, userLoc]);
+
+  const activeAreaId = mode.kind === "item" ? job?.area_id ?? "" : nearScope ? nearDemoArea?.area_id ?? "" : areaId === NEAR ? "" : areaId;
   const area = areas?.find((entry) => entry.area_id === activeAreaId) ?? null;
 
   // ---------- Drop-off query (strict BE matching) ----------
   const needsDropoffQuery = mode.kind === "explore" || (mode.kind === "item" && item?.guidance.kind === "dropoff");
   useEffect(() => {
+    if (nearScope && !activeAreaId) {
+      // Around the person but far from every demo area: registry and offices only.
+      setDropoffs({ items: [], phone_battery_options: [] });
+      setDropoffsError(null);
+      setLoadingPoints(false);
+      return;
+    }
     if (!activeAreaId || !needsDropoffQuery) {
       setDropoffs(null);
       return;
@@ -226,7 +251,7 @@ export function MapClient() {
     return () => controller.abort();
     // item identity is captured by mode + item guidance + condition
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeAreaId, needsDropoffQuery, debounced, phoneConfirmed, reloadKey, mode, item?.condition, item?.waste_type_code]);
+  }, [activeAreaId, nearScope, needsDropoffQuery, debounced, phoneConfirmed, reloadKey, mode, item?.condition, item?.waste_type_code]);
 
   // ---------- Sections ----------
   const districtOf = useCallback(
@@ -235,8 +260,46 @@ export function MapClient() {
   );
 
   const sections: Section[] = useMemo(() => {
-    if (!area) return [];
     const key = searchKey(debounced);
+    if (nearScope && userLoc) {
+      const listed = (dropoffs?.items ?? []).map((point) => fromDropoff(point, districtOf(point.area_id)));
+      const registry = nearestPoints(
+        [...listed.filter((point) => !point.isDemo), ...(sites ?? []).map(fromSite)].filter((point) => matchesQuery(point, key)),
+        userLoc,
+        { radiusKm: 5, min: 3, max: 12 },
+      );
+      const demo = withDistance(listed.filter((point) => point.isDemo && matchesQuery(point, key)), userLoc);
+      const officeRows = nearestPoints((offices ?? []).map(fromOffice).filter((point) => matchesQuery(point, key)), userLoc, {
+        radiusKm: 0,
+        min: 2,
+        max: 2,
+      });
+      const all: Section[] = [
+        {
+          key: "registry",
+          title: "จุดรับตามทะเบียนใกล้คุณ",
+          note: "Greener Bangkok ทุกเขต ในรัศมี 5 กม. เรียงตามระยะทางแนวตรง ตรวจหมวดวัสดุที่รับก่อนนำไปส่ง",
+          points: registry,
+          allowDirections: true,
+        },
+        {
+          key: "demo",
+          title: nearDemoArea ? `จุดสาธิต · ${nearDemoArea.district_th}` : "จุดสาธิต",
+          note: "ข้อมูลตัวอย่างสำหรับเดโม ไม่ใช่จุดรับจริง",
+          points: demo,
+          allowDirections: true,
+        },
+        {
+          key: "office",
+          title: "สำนักงานเขตที่ใกล้คุณ",
+          note: "ช่องทางติดต่อสอบถาม ไม่ได้ยืนยันว่ารับขยะแต่ละชนิด",
+          points: officeRows,
+          allowDirections: true,
+        },
+      ];
+      return all.filter((section) => (filter === "all" || section.key === filter) && section.points.length > 0);
+    }
+    if (!area) return [];
     if (mode.kind === "item") {
       if (!item) return [];
       const recyclingOptions = (plan?.recycling_options ?? []).filter((option) => option.item_ids.includes(item.item_id));
@@ -316,7 +379,21 @@ export function MapClient() {
       },
     ];
     return all.filter((section) => (filter === "all" || section.key === filter) && section.points.length > 0);
-  }, [area, debounced, mode, item, plan, sites, dropoffs, offices, districtOf, userLoc, filter]);
+  }, [area, debounced, mode, item, plan, sites, dropoffs, offices, districtOf, userLoc, filter, nearScope, nearDemoArea]);
+
+  // Closest drop-off point on screen (district offices are contacts, so they are not suggested).
+  const nearest = useMemo(() => {
+    if (!userLoc) return null;
+    let best: MapPoint | null = null;
+    for (const section of sections) {
+      if (section.key === "office") continue;
+      for (const point of section.points) {
+        const km = point.distanceKm ?? haversineKm(userLoc, point);
+        if (!best || km < (best.distanceKm ?? Infinity)) best = { ...point, distanceKm: km };
+      }
+    }
+    return best;
+  }, [sections, userLoc]);
 
   const points = useMemo(() => {
     const seen = new Set<string>();
@@ -338,7 +415,8 @@ export function MapClient() {
       params.set("analysis_id", mode.analysisId);
       params.set("item_id", mode.itemId);
     } else {
-      if (areaId) params.set("area", areaId);
+      if (areaId === NEAR) params.set("near", "1");
+      else if (areaId) params.set("area", areaId);
       if (debounced) params.set("q", debounced);
     }
     if (selectedId) params.set("point", selectedId);
@@ -357,11 +435,17 @@ export function MapClient() {
     setSelectedId((current) => (current === id ? current : id));
   }, []);
 
+  const showNearest = useCallback((id: string) => {
+    setSelectedId(id);
+    requestAnimationFrame(() => cardRefs.current.get(id)?.scrollIntoView({ block: "center", behavior: smooth() }));
+  }, []);
+
+  const homeArea = areaId === NEAR ? nearDemoArea?.area_id ?? "" : areaId;
   const homeHref =
     mode.kind === "item"
       ? `/?${new URLSearchParams({ ...(job ? { area: job.area_id } : {}), analysis: mode.analysisId, item: mode.itemId }).toString()}`
-      : areaId
-        ? `/?area=${encodeURIComponent(areaId)}`
+      : homeArea
+        ? `/?area=${encodeURIComponent(homeArea)}`
         : "/";
 
   const goBack = useCallback(() => {
@@ -375,9 +459,13 @@ export function MapClient() {
     searchRef.current?.focus();
   };
 
-  const fitKey = `${activeAreaId}|${points.map((point) => point.id).join(",")}|${userLoc ? "me" : ""}`;
-  const center: [number, number] = area ? [area.centroid.lng, area.centroid.lat] : BANGKOK_CENTER;
+  const fitKey = `${areaId}|${activeAreaId}|${points.map((point) => point.id).join(",")}|${geo.fix?.at ?? ""}`;
+  const center: [number, number] =
+    nearScope && userLoc ? [userLoc.lng, userLoc.lat] : area ? [area.centroid.lng, area.centroid.lat] : BANGKOK_CENTER;
   const areaMismatch = mode.kind === "item" && job && urlArea && urlArea !== job.area_id;
+  // In item mode the job's district rules; say so when the person is standing somewhere else.
+  const itemElsewhere =
+    mode.kind === "item" && area && guess?.district && !sameDistrict(guess.district, area.district_th) ? guess.district : null;
 
   // ---------- Render ----------
   const mapFallback = (
@@ -504,6 +592,29 @@ export function MapClient() {
                 </span>
               </label>
             )}
+            {item && item.guidance.kind !== "needs_answer" && item.guidance.kind !== "no_guidance" && (
+              <div className="explore-controls__row">
+                <ActionButton
+                  variant="secondary"
+                  icon={<Icon name="locate" />}
+                  loading={geo.status === "asking"}
+                  onClick={requestLocation}
+                  data-testid="locate"
+                >
+                  {geo.fix ? "อัปเดตระยะจากตำแหน่งของฉัน" : "เรียงตามระยะจากตำแหน่งของฉัน"}
+                </ActionButton>
+              </div>
+            )}
+            <GeoMessage status={geo.status} fix={geo.fix} guess={guess} context="item" areaName={area?.district_th ?? null} />
+            {itemElsewhere && area && (
+              <p className="status status--info" data-testid="elsewhere">
+                <Icon name="info" />
+                <span>
+                  คุณอยู่แถวเขต{itemElsewhere} (โดยประมาณ) แต่ชิ้นนี้ใช้กฎจุดรับของ{area.district_th}ตามงานวิเคราะห์
+                  ถ้าจะทิ้งแถวที่อยู่ตอนนี้ กลับไปเปลี่ยนเขตแล้ววิเคราะห์ใหม่
+                </span>
+              </p>
+            )}
           </>
         ) : (
           <>
@@ -517,12 +628,16 @@ export function MapClient() {
                 data-testid="map-area"
                 value={areaId}
                 placeholder={areas ? "เลือกเขต" : "กำลังโหลดเขต…"}
-                options={(areas ?? []).map((entry) => ({ value: entry.area_id, label: entry.district_th }))}
+                options={[
+                  ...(userLoc ? [{ value: NEAR, label: "ใกล้ตำแหน่งของฉัน (ทุกเขต)" }] : []),
+                  ...(areas ?? []).map((entry) => ({ value: entry.area_id, label: entry.district_th })),
+                ]}
                 disabled={!areas}
                 onChange={(event) => {
-                  setAreaPicked(true);
-                  setAreaId(event.target.value);
-                  session.rememberArea(event.target.value);
+                  const next = event.target.value;
+                  setAreaPicked(next !== NEAR);
+                  setAreaId(next);
+                  if (next !== NEAR) session.rememberArea(next);
                 }}
               />
               <div className="field">
@@ -553,13 +668,20 @@ export function MapClient() {
                 <ActionButton
                   variant="secondary"
                   icon={<Icon name="locate" />}
-                  loading={geo === "asking"}
+                  loading={geo.status === "asking"}
                   onClick={requestLocation}
+                  data-testid="locate"
                 >
-                  {geo === "granted" ? "อัปเดตตำแหน่งของฉัน" : "ใช้ตำแหน่งของฉัน"}
+                  {geo.fix ? "อัปเดตตำแหน่งของฉัน" : "ใช้ตำแหน่งของฉัน"}
                 </ActionButton>
               </div>
-              <GeoMessage geo={geo} area={area} userLoc={userLoc} areaPicked={areaPicked} />
+              <GeoMessage
+                status={geo.status}
+                fix={geo.fix}
+                guess={guess}
+                context={nearScope ? "near" : "area"}
+                areaName={area?.district_th ?? null}
+              />
               <div className="filters" role="group" aria-label="กรองชนิดจุด">
                 {(
                   [
@@ -591,7 +713,7 @@ export function MapClient() {
           fitKey={fitKey}
           onStatus={setMapStatus}
           fallback={mapFallback}
-          ariaLabel={`แผนที่จุดรับใน${area?.district_th ?? "กรุงเทพฯ"}`}
+          ariaLabel={nearScope ? "แผนที่จุดรับรอบตำแหน่งของคุณ" : `แผนที่จุดรับใน${area?.district_th ?? "กรุงเทพฯ"}`}
         />
       </div>
 
@@ -624,10 +746,31 @@ export function MapClient() {
 
         {loadingPoints && <p className="mappage__loading" role="status">กำลังค้นจุดที่ตรงเงื่อนไข…</p>}
 
+        {nearest && typeof nearest.distanceKm === "number" && !loadingPoints && (
+          <div className="nearest card" data-testid="nearest" data-point-id={nearest.id}>
+            <PinGlyph kind={nearest.pinKind} demo={nearest.isDemo} size={40} />
+            <div className="nearest__body">
+              <p className="nearest__label">
+                {mode.kind === "item" ? "จุดที่รับชิ้นนี้และใกล้คุณที่สุด" : "จุดรับที่ใกล้คุณที่สุด"}
+              </p>
+              <p className="nearest__name">{nearest.name}</p>
+              <p className="nearest__meta">
+                {SOURCE_LABEL[nearest.source]} · ห่าง <span className="num">{formatKm(nearest.distanceKm)}</span> แนวตรง
+                {nearest.materials?.length ? ` · รับ ${nearest.materials.join(" ")}` : ""}
+              </p>
+            </div>
+            <ActionButton variant="primary" icon={<Icon name="pin" />} onClick={() => showNearest(nearest.id)} data-testid="show-nearest">
+              ดูจุดนี้
+            </ActionButton>
+          </div>
+        )}
+
         {searchEmpty && (
           <div className="map-empty card" role="status">
-            <p className="map-empty__lead">ไม่พบจุดชื่อ “{debounced}” ใน{area?.district_th ?? "เขตนี้"}</p>
-            <p>ลองคำที่สั้นลง หรือล้างคำค้นเพื่อดูทุกจุดในเขตนี้</p>
+            <p className="map-empty__lead">
+              ไม่พบจุดชื่อ “{debounced}” {nearScope ? "รอบตัวคุณ" : `ใน${area?.district_th ?? "เขตนี้"}`}
+            </p>
+            <p>ลองคำที่สั้นลง หรือล้างคำค้นเพื่อดูทุกจุดอีกครั้ง</p>
             <ActionButton variant="primary" icon={<Icon name="close" />} onClick={clearSearch} data-testid="clear-search">
               ล้างการค้นหา
             </ActionButton>
@@ -672,54 +815,43 @@ export function MapClient() {
 }
 
 function GeoMessage({
-  geo,
-  area,
-  userLoc,
-  areaPicked,
+  status,
+  fix,
+  guess,
+  context,
+  areaName,
 }: {
-  geo: GeoState;
-  area: Area | null;
-  userLoc: LatLng | null;
-  areaPicked: boolean;
+  status: GeoStatus;
+  fix: GeoFix | null;
+  guess: DistrictGuess | null;
+  context: "near" | "area" | "item";
+  areaName: string | null;
 }) {
-  if (geo === "granted" && area && userLoc) {
-    const km = haversineKm(userLoc, area.centroid);
+  if (fix && (status === "granted" || status === "asking")) {
+    const where = guess
+      ? guess.district
+        ? `คุณอยู่แถวเขต${guess.district} (โดยประมาณ จากสำนักงานเขตที่ใกล้ที่สุด)`
+        : "ตำแหน่งของคุณอยู่นอกกรุงเทพฯ"
+      : "ได้ตำแหน่งของคุณแล้ว";
+    const listing =
+      context === "near"
+        ? "แสดงจุดรอบตัวคุณทุกเขต"
+        : context === "item"
+          ? `เรียงจุดที่รับชิ้นนี้ใน${areaName ?? "เขตของงาน"}ตามระยะจากคุณ`
+          : `เรียงจุดใน${areaName ?? "เขตที่เลือก"}ตามระยะจากคุณ`;
     return (
-      <p className="field__hint" role="status">
-        เรียงจุดตามระยะทางแนวตรงจากตำแหน่งของคุณ
-        {areaPicked ? null : (
-          <>
+      <p className="geo-note" role="status" data-testid="location-note">
+        <Icon name="locate" size={18} />
+        <span>
+          {where} · {listing}
+          <span className="geo-note__meta">
             {" "}
-            · เขตที่มีข้อมูลใกล้คุณที่สุดคือ{area.district_th} (กลางเขตห่าง{" "}
-            <span className="num">{km < 10 ? km.toFixed(1) : Math.round(km)}</span> กม.)
-          </>
-        )}
+            · ความแม่นยำ <span className="num">{formatAccuracy(fix.accuracy)}</span>
+            {fix.accuracy > COARSE_ACCURACY_M ? " ตำแหน่งอาจคลาดเคลื่อน เลือกเขตเองได้" : ""}
+          </span>
+        </span>
       </p>
     );
   }
-  if (geo === "denied") {
-    return (
-      <p className="status status--info" role="status">
-        <Icon name="info" />
-        <span>ไม่ได้รับสิทธิ์ใช้ตำแหน่ง เลือกเขตจากรายการด้านบนแทนได้เลย</span>
-      </p>
-    );
-  }
-  if (geo === "unavailable") {
-    return (
-      <p className="status status--info" role="status">
-        <Icon name="info" />
-        <span>หาตำแหน่งไม่สำเร็จ เลือกเขตจากรายการด้านบนแทนได้</span>
-      </p>
-    );
-  }
-  if (geo === "insecure") {
-    return (
-      <p className="status status--info" role="status">
-        <Icon name="info" />
-        <span>ตำแหน่งใช้ได้เมื่อเปิดผ่าน HTTPS หรือ localhost เลือกเขตจากรายการด้านบนแทนได้</span>
-      </p>
-    );
-  }
-  return null;
+  return <GeoProblem status={status} />;
 }

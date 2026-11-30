@@ -164,6 +164,50 @@
   gap: 8px;
 }
 
+/* "Closest to you" suggestion above the list */
+.nearest {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  padding: 16px;
+  border: 1.5px solid var(--cobalt);
+  background: var(--cobalt-tint);
+  box-shadow: none;
+}
+
+.nearest__label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--cobalt-dark);
+}
+
+.nearest__name {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.nearest__meta {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.nearest .btn {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 520px) {
+  .nearest {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .nearest .btn {
+    grid-column: auto;
+  }
+}
+
 .mappage__map {
   grid-area: map;
   position: relative;

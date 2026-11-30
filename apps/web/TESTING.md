@@ -29,6 +29,23 @@ Viewport 393 × 852 (and 360 × 740), DPR 2, touch, clicks without `force`.
 | Reduced motion | Decorative transitions at ~0 s, focus ring still 3 px solid terra |
 | No WebGL | Hero shows a working "เปิดแผนที่จุดรับ" button; /map shows the fallback note and the list still selects a point with directions |
 
+## Location from the browser: 16/16 pass
+
+`PLAYWRIGHT_CORE=… BASE=http://127.0.0.1:3100 node scripts/location-check.mjs` with Chrome's simulated position
+(BITEC 13.66947, 100.60785 ±25 m; Khlong Toei 13.7105, 100.5852 ±30 m). The district is estimated from the
+nearest of the 50 BMA district offices (no district polygons in the repo), and the UI labels it "โดยประมาณ".
+
+| Case | Result |
+|---|---|
+| Permission already granted, at BITEC, no area in URL | Home pre-selects เขตบางนา with no prompt; note shows district and ±25 m |
+| Fix arrives silently while the URL names an area | URL area kept |
+| Tap "ใช้ตำแหน่งปัจจุบันเลือกเขต" in Khlong Toei | Switches to เขตบางนา and says "คุณอยู่แถวเขตคลองเตย … ใกล้คุณที่สุดคือเขตบางนา ห่างประมาณ 5.2 กม." |
+| `/map?near=1` in Khlong Toei | Scope "ใกล้ตำแหน่งของฉัน (ทุกเขต)": 12 registry points from every district within 5 km, sorted 1.4 → 4.7 km; nearest offices คลองเตย, พระโขนง; demo points of เขตบางนา; closest drop-off suggested with "ดูจุดนี้", which selects it and offers directions to its coordinates |
+| Item page for a Bang Na job, person in Khlong Toei | District stays เขตบางนา; note explains the person is in เขตคลองเตย; cards show distance from the person (5.1 กม.) |
+| Permission denied | Thai explanation, district list still works, no "near me" option |
+
+The full mobile check (36/36) was re-run after this change and still passes.
+
 ## Other checks
 
 | Check | Result |

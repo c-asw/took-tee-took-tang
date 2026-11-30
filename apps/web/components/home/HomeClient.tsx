@@ -11,9 +11,12 @@ import { PlanSummary } from "@/components/waste/PlanSummary";
 import { ScanCard, type Sample } from "@/components/waste/ScanCard";
 import { WasteItemCard } from "@/components/waste/WasteItemCard";
 import { WasteOverlay } from "@/components/waste/WasteOverlay";
+import { GeoProblem } from "@/components/geo/GeoProblem";
+import { LocationSuggestion } from "@/components/geo/LocationSuggestion";
+import { useGeolocation } from "@/components/geo/useGeolocation";
 import { api, describeError, isNetworkError } from "@/lib/api";
 import { boxFromCorners, boxLargeEnough } from "@/lib/bbox";
-import { sameDistrict } from "@/lib/geo";
+import { sameDistrict, suggestArea } from "@/lib/geo";
 import { checkFile, checkPixels, photoProblemText, readPhotoMeta } from "@/lib/image";
 import { SCENE_LABELS, wasteLabel } from "@/lib/labels";
 import { toProxyPath } from "@/lib/proxy-path";
@@ -85,6 +88,8 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
   const [wasteTypes, setWasteTypes] = useState<WasteType[]>([]);
   const [ready, setReady] = useState<Ready | null>(null);
   const [offices, setOffices] = useState<Office[]>([]);
+  const [officesReady, setOfficesReady] = useState(false);
+  const geo = useGeolocation({ auto: true });
 
   // Work state
   const [areaId, setAreaId] = useState(restored?.areaId ?? "");
@@ -147,7 +152,11 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
     loadAreas();
     api.wasteTypes().then(setWasteTypes).catch(() => undefined);
     api.ready().then(setReady).catch(() => setReady(null));
-    api.directory().then(setOffices).catch(() => undefined);
+    api
+      .directory()
+      .then(setOffices)
+      .catch(() => undefined)
+      .finally(() => setOfficesReady(true));
 
     if (restored) {
       if (restored.analysis.phase === "polling" && restored.analysis.statusPath) analysis.recheck();
@@ -360,6 +369,24 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
     },
     [areaId, clearJob, state.phase],
   );
+
+  // ---------- Real location -> suggested area ----------
+  const suggestion = useMemo(
+    () => (geo.fix && areas && officesReady ? suggestArea(areas, offices, geo.fix) : null),
+    [geo.fix, areas, offices, officesReady],
+  );
+  const areaIdRef = useRef(areaId);
+  areaIdRef.current = areaId;
+  const appliedFixRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!suggestion || !geo.fix || !urlReady || appliedFixRef.current === geo.fix.at) return;
+    appliedFixRef.current = geo.fix.at;
+    // A tap on the button always applies; a silent fix (permission already granted) only fills an empty choice.
+    const explicit = geo.source === "user";
+    if ((explicit || !areaIdRef.current) && suggestion.area.area_id !== areaIdRef.current) {
+      changeArea(suggestion.area.area_id);
+    }
+  }, [suggestion, geo.fix, geo.source, urlReady, changeArea]);
 
   const analyze = useCallback(() => {
     if (!photo || !areaId) return;
@@ -608,6 +635,31 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
           onRetry={analyze}
           onRecheck={analysis.recheck}
           resultView={resultView}
+          areaExtra={
+            <div className="locate">
+              <ActionButton
+                variant="quiet"
+                icon={<Icon name="locate" />}
+                loading={geo.status === "asking"}
+                disabled={busy}
+                onClick={() => void geo.locate("user")}
+                data-testid="locate"
+              >
+                {geo.fix ? "อัปเดตตำแหน่งปัจจุบัน" : "ใช้ตำแหน่งปัจจุบันเลือกเขต"}
+              </ActionButton>
+              {geo.fix && suggestion && (
+                <LocationSuggestion
+                  fix={geo.fix}
+                  suggestion={suggestion}
+                  selectedAreaId={areaId}
+                  onUseArea={changeArea}
+                  nearHref="/map?near=1"
+                  disabled={busy}
+                />
+              )}
+              <GeoProblem status={geo.status} />
+            </div>
+          }
           mapHref={mapHref}
         />
 

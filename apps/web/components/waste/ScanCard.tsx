@@ -39,6 +39,8 @@ interface ScanCardProps {
   onRecheck: () => void;
   /** Photo with result boxes; replaces the plain preview once a job exists. */
   resultView: ReactNode;
+  /** "Use my current location" control and its note, under the area select. */
+  areaExtra?: ReactNode;
   mapHref: string;
 }
 
@@ -70,6 +72,7 @@ export function ScanCard(props: ScanCardProps) {
     onRetry,
     onRecheck,
     resultView,
+    areaExtra,
     mapHref,
   } = props;
   const [dragging, setDragging] = useState(false);
@@ -134,6 +137,7 @@ export function ScanCard(props: ScanCardProps) {
                 hint={area ? `กฎจุดรับและแผนเดินทางจะใช้ข้อมูลของ${area.district_th}` : "จุดรับสาธิตมีใน 5 เขตนี้"}
               />
             )}
+            {areaExtra}
           </div>
         </li>
 

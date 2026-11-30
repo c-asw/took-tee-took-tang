@@ -43,6 +43,18 @@ Sample buttons (เปลือกกล้วย / แบตเตอรี่�
 - The item map page uses `job.area_id`, never the URL's area, and shows no pins or directions when nothing matches.
 - Demo points carry "สาธิต" on the pin, "จุดสาธิต" on the card and "ดูเส้นทางสาธิต" on the directions button.
 
+## Location
+
+`components/geo/useGeolocation.ts` reads the browser position. It never prompts by itself: it reads silently only when
+permission is already granted, and the buttons ("ใช้ตำแหน่งปัจจุบันเลือกเขต", "ใช้ตำแหน่งของฉัน") ask explicitly.
+The fix stays in memory for 5 minutes and is never stored or sent to BE. It needs HTTPS or localhost.
+
+- The district is estimated from the nearest of the 50 district offices (`estimateDistrict`), always shown as approximate.
+- Home suggests the person's own service area, or the nearest one with its distance (`suggestArea`).
+- `/map?near=1` lists registry points from every district within 5 km, the two nearest district offices, demo points
+  of a service area within 10 km, and the closest drop-off point.
+- The item page keeps the job's district rules, sorts by distance from the person and says when they stand elsewhere.
+
 ## Test
 
 ```sh

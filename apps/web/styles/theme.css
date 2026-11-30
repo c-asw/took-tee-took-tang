@@ -531,6 +531,58 @@ button.chip:disabled {
   border-color: var(--ink);
 }
 
+/* ---------- Location note ---------- */
+
+.geo-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.geo-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cobalt);
+}
+
+.geo-note__meta {
+  color: var(--ink-soft);
+}
+
+.locate {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.geo-suggest {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--cobalt);
+  border-radius: var(--radius-control);
+  background: var(--cobalt-tint);
+}
+
+.geo-suggest__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.geo-suggest .btn--quiet {
+  background: var(--paper);
+}
+
+.geo-suggest__link {
+  font-size: var(--text-sm);
+}
+
 /* ---------- Status region ---------- */
 
 .status {

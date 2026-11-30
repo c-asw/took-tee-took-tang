@@ -253,6 +253,10 @@ export function BangkokMap({
     userMarkerRef.current = new maplibregl.Marker({ element: el })
       .setLngLat([userLocation.lng, userLocation.lat])
       .addTo(map);
+    // Above every pin, but never steals a tap meant for the pin underneath.
+    const wrapper = userMarkerRef.current.getElement();
+    wrapper.style.zIndex = "5";
+    wrapper.style.pointerEvents = "none";
   }, [userLocation, status]);
 
   // Frame the current points whenever fitKey changes.

@@ -55,16 +55,30 @@ PLATE_SCHEMA = {
 }
 PEEL_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["waste_type_code"],
-    "properties": {"waste_type_code": {"type": "string", "enum": ["fruit_peel", "food_waste"]}},
+    "properties": {"waste_type_code": {"type": "string", "enum": ["fruit_peel", "food_waste", "not_food"]}},
 }
 BATTERY_CROP_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["object"],
-    "properties": {"object": {"type": "string", "enum": ["battery_cell_or_pack", "tableware", "food", "other"]}},
+    "properties": {"object": {"type": "string", "enum": [
+        "battery_cell_or_pack", "tableware", "food", "cigarette_butt", "bottle_cap_or_lid", "syringe_or_needle",
+        "other"]}},
 }
+SHARPS_SCAN_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["sharps"],
+    "properties": {"sharps": {"type": "array", "maxItems": 8, "items": _BOX}},
+}
+SHARPS_CROP_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["object"],
+    "properties": {"object": {"type": "string", "enum": [
+        "syringe_or_needle", "pen_or_marker", "thermometer", "pipette_or_dropper", "straw_or_tube", "other"]}},
+}
+MAX_CROP_CHECKS = 6
 
 DETECT_USER = (
     "Analyse this upright photograph. List every distinct visible discarded item in `items` and up to 4 "
-    "context objects in `scene_objects`. Boxes are integer [left,top,right,bottom] on the 0..1000 grid. JSON only."
+    "context objects in `scene_objects`. Boxes are integer [left,top,right,bottom] on the 0..1000 grid. "
+    "A syringe (graduated barrel with plunger), hypodermic needle, lancet or pen needle, capped or not, used or "
+    "unused, is medical_sharps: one item per syringe, never plastic_bottle or a battery. JSON only."
 )
 PLATE_USER = (
     "Second view: inspect every plate and bowl in the actual pixels. Return visible=edible_remains or empty_dishes. "
@@ -82,12 +96,24 @@ def food_union(reply: dict[str, Any]) -> list[float] | None:
         return None
     return [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]
 PEEL_USER = (
-    "Second view of one cropped item that was predicted as food_waste. Decide whether it is a recognisable detached "
-    "fruit skin (fruit_peel) or prepared food / other scraps (food_waste). JSON only."
+    "Second view of one cropped item that was predicted as food. Decide whether it is a recognisable detached "
+    "fruit skin (fruit_peel), prepared food or other edible scraps (food_waste), or not food at all such as a toy, "
+    "packaging, cloth or a stone (not_food). JSON only."
+)
+SHARPS_SCAN_USER = (
+    "Look only for medical sharps in this upright photograph: syringes (graduated barrel, plunger), hypodermic "
+    "needles with or without a coloured hub or cap, lancets and insulin pen needles. Return one tight integer "
+    "0..1000 box per sharp in `sharps`. Pens, thermometers, pipettes, straws and sticks are not sharps. Return an "
+    "empty list when there is none. JSON only."
+)
+SHARPS_CROP_USER = (
+    "Second view of one cropped region. Is it a syringe, hypodermic needle, lancet or pen needle (syringe_or_needle), "
+    "or a pen or marker, a thermometer, a pipette or dropper, a straw or tube, or something else? JSON only."
 )
 BATTERY_CROP_USER = (
-    "Second view of one cropped region that was predicted as a battery while tableware is in the scene. Look at the "
-    "actual pixels: is it a battery cell or battery pack, tableware (plate, bowl, cup, utensil), food, or other? JSON only."
+    "Second view of one cropped region that was predicted as a battery. Look at the actual pixels: is it a battery "
+    "cell or battery pack, tableware (plate, bowl, cup, utensil), food, a cigarette butt, a bottle cap or lid, a "
+    "syringe or needle, or something else? JSON only."
 )
 
 
@@ -206,29 +232,65 @@ class VisionPipeline:
         for item in items:
             item["model_waste_type_code"] = item["waste_type_code"]
 
-        # Plates can be misread as loose cells: re-inspect battery crops that sit on tableware.
+        crop_budget = [MAX_CROP_CHECKS]
+
+        async def crop_verdict(box: list[float], user: str, schema: dict[str, Any], key: str, label: str) -> Any:
+            """One bounded crop check; None when out of budget/time or the reply is unusable."""
+            if crop_budget[0] <= 0 or deadline - time.monotonic() <= 8:
+                return None
+            crop_budget[0] -= 1
+            ts = time.monotonic()
+            try:
+                reply = await self._call(self.checks_prompt, user, to_b64_jpeg(crop_normalized(image.upright, box)),
+                                         schema, deadline, 32)
+                verdict = reply.get(key)
+            except InvalidModelJSON:
+                verdict = None
+            timings[label] = timings.get(label, 0) + int((time.monotonic() - ts) * 1000)
+            checks.append(f"{label}:{verdict}")
+            return verdict
+
+        # Plates can be misread as loose cells: re-inspect battery crops that sit on tableware. (A crop check on
+        # every battery cost ~4 s per photo and did not remove cigarette-butt false positives, so it stays scoped.)
         tableware = [s["bbox"] for s in scene if s["object_code"] in TABLEWARE and s["bbox"]]
         kept: list[dict[str, Any]] = []
         for item in items:
-            if (item["waste_type_code"] in BATTERY_CODES and tableware
-                    and any(overlaps(item["bbox"], t) for t in tableware)
-                    and deadline - time.monotonic() > 8):
-                ts = time.monotonic()
-                crop_b64 = to_b64_jpeg(crop_normalized(image.upright, item["bbox"]))
-                try:
-                    verdict = (await self._call(self.checks_prompt, BATTERY_CROP_USER, crop_b64,
-                                                BATTERY_CROP_SCHEMA, deadline, 64)).get("object")
-                except InvalidModelJSON:
-                    verdict = None
-                timings.setdefault("battery_crop", 0)
-                timings["battery_crop"] += int((time.monotonic() - ts) * 1000)
-                checks.append(f"battery_crop:{verdict}")
-                if verdict == "tableware" or verdict == "other":
+            if item["waste_type_code"] in BATTERY_CODES and any(overlaps(item["bbox"], t) for t in tableware):
+                verdict = await crop_verdict(item["bbox"], BATTERY_CROP_USER, BATTERY_CROP_SCHEMA, "object",
+                                             "battery_crop")
+                if verdict in {"tableware", "cigarette_butt", "bottle_cap_or_lid", "other"}:
                     continue
                 if verdict == "food":
                     item["waste_type_code"] = "food_waste"
+                elif verdict == "syringe_or_needle":
+                    item["waste_type_code"] = "medical_sharps"
             kept.append(item)
         items = kept
+
+        # Sharps are rare and easy to miss in a long list: one focused scan when the first pass found none.
+        if not any(i["waste_type_code"] == "medical_sharps" for i in items) and deadline - time.monotonic() > 8:
+            ts = time.monotonic()
+            try:
+                scan = await self._call(self.system_prompt, SHARPS_SCAN_USER, full_b64, SHARPS_SCAN_SCHEMA, deadline, 160)
+                boxes = [b for b in (normalize_box(r) for r in scan.get("sharps") or []) if b]
+            except InvalidModelJSON:
+                boxes = []
+            timings["sharps_scan"] = int((time.monotonic() - ts) * 1000)
+            checks.append(f"sharps_scan:{len(boxes)}")
+            for box in boxes:
+                if any(i["waste_type_code"] == "medical_sharps" and iou(i["bbox"], box) > 0.3 for i in items):
+                    continue
+                if await crop_verdict(box, SHARPS_CROP_USER, SHARPS_CROP_SCHEMA, "object",
+                                      "sharps_crop") != "syringe_or_needle":
+                    continue
+                same = next((i for i in items if iou(i["bbox"], box) > 0.5), None)
+                if same:
+                    same["waste_type_code"] = "medical_sharps"
+                else:
+                    items.append({"waste_type_code": "medical_sharps", "bbox": box,
+                                  "model_waste_type_code": "medical_sharps"})
+                if len(items) >= MAX_ITEMS:
+                    break
 
         # A food box that is really the whole plate: ask once for a tight box around the edible remains.
         plates = [s["bbox"] for s in scene if s["object_code"] in {"plate", "bowl"} and s["bbox"]]
@@ -263,21 +325,20 @@ class VisionPipeline:
                 checks.append("plate:invalid")
             timings["plate_check"] = int((time.monotonic() - ts) * 1000)
 
-        # Single food_waste and no context: fruit skin vs prepared food on the crop.
-        if (len(items) == 1 and items[0]["waste_type_code"] == "food_waste" and not scene
-                and deadline - time.monotonic() > 8):
-            ts = time.monotonic()
-            crop_b64 = to_b64_jpeg(crop_normalized(image.upright, items[0]["bbox"]))
-            try:
-                peel = await self._call(self.checks_prompt, PEEL_USER, crop_b64, PEEL_SCHEMA, deadline, 32)
-                code = peel.get("waste_type_code")
-                checks.append(f"peel:{code}")
-                if code in {"fruit_peel", "food_waste"}:
-                    items[0]["waste_type_code"] = code
-                    items[0]["model_waste_type_code"] = code
-            except InvalidModelJSON:
-                checks.append("peel:invalid")
-            timings["peel_check"] = int((time.monotonic() - ts) * 1000)
+        # Food that is not on a dish: fruit skin, prepared food, or not food at all (toys, packaging).
+        dishes = [s["bbox"] for s in scene if s["object_code"] in TABLEWARE and s["bbox"]]
+        kept = []
+        for item in items:
+            if item["waste_type_code"] in {"food_waste", "fruit_peel"} \
+                    and not any(overlaps(item["bbox"], d) for d in dishes):
+                verdict = await crop_verdict(item["bbox"], PEEL_USER, PEEL_SCHEMA, "waste_type_code", "food_crop")
+                if verdict == "not_food":
+                    continue
+                if verdict in {"fruit_peel", "food_waste"}:
+                    item["waste_type_code"] = verdict
+                    item["model_waste_type_code"] = verdict
+            kept.append(item)
+        items = kept
 
         items.sort(key=lambda i: (round(i["bbox"][1], 2), i["bbox"][0]))
         timings["total"] = int((time.monotonic() - t0) * 1000)

@@ -47,6 +47,10 @@ def main() -> int:
     check("/v1/waste-types", "get", c.get("/v1/waste-types"), 200)
     check("/v1/directory", "get", c.get("/v1/directory"), 200)
     check("/v1/material-sites", "get", c.get("/v1/material-sites"), 200)
+    if "/v1/map-points" in SPEC["paths"]:
+        check("/v1/map-points", "get", c.get("/v1/map-points"), 200)
+        check("/v1/map-points", "get", c.get("/v1/map-points", params={"area_id": "bkk-bang-na"}), 200)
+        check("/v1/map-points", "get", c.get("/v1/map-points", params={"area_id": "nowhere"}), 422)
     check("/v1/analyses", "post", c.post("/v1/analyses", data={"area_id": "bkk-bang-na"},
                                          files={"image": ("x.jpg", b"not an image", "image/jpeg")}), 400)
     check("/v1/analyses", "post", c.post("/v1/analyses", data={"area_id": "nowhere"},

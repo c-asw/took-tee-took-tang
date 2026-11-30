@@ -21,6 +21,7 @@ WASTE_CODES: tuple[str, ...] = (
     "battery_lithium",
     "mobile_phone",
     "light_bulb",
+    "medical_sharps",
 )
 # battery_other_unknown is a user answer only; the model never proposes it.
 MODEL_WASTE_CODES: tuple[str, ...] = tuple(c for c in WASTE_CODES if c != "battery_other_unknown")
@@ -56,6 +57,8 @@ class Registry:
     material_sites: list[dict[str, Any]]
     ais: dict[str, Any]
     origin: dict[str, Any]
+    hazardous_points: list[dict[str, Any]] = field(default_factory=list)
+    hazardous_meta: dict[str, Any] = field(default_factory=dict)
     area_by_id: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -136,7 +139,13 @@ def load_registry(reference_dir: Path) -> Registry:
 
     ais = _read(reference_dir / "ais-phone-battery.json")
     origin = _read(reference_dir / "BITEC.json")
-    registry = Registry(areas, waste_names, demo, offices, sites, ais, origin)
+    pcd = _read(reference_dir / "pcd-hazardous-points.json")
+    pcols = pcd["columns"]
+    hazardous = [dict(zip(pcols, row)) for row in pcd["points"]]
+    meta = {k: v for k, v in pcd.items() if k != "points"}
+    registry = Registry(areas, waste_names, demo, offices, sites, ais, origin, hazardous, meta)
+    for point in registry.hazardous_points:
+        point["area_id"] = registry.area_id_for_district(point["district_th"])
     for site in registry.material_sites:
         site["area_id"] = registry.area_id_for_district(site["district_th"])
     for office in registry.offices:

@@ -30,6 +30,8 @@ class ScriptedOllama:
         self.replies: list = []
         self.requests: list[dict] = []
         self.warmups: list[dict] = []
+        self.scan_requests: list[dict] = []
+        self.scan_replies: list = []
         self.models = [main.settings.model]
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -39,6 +41,10 @@ class ScriptedOllama:
         if request.url.path == "/api/tags":
             return httpx.Response(200, json={"models": [{"name": m, "model": m} for m in self.models]})
         body = json.loads(request.content)
+        if "sharps" in body.get("format", {}).get("properties", {}):
+            self.scan_requests.append(body)
+            reply = self.scan_replies.pop(0) if self.scan_replies else {"sharps": []}
+            return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(reply)}})
         self.requests.append(body)
         reply = self.replies.pop(0) if self.replies else {"items": [], "scene_objects": []}
         if isinstance(reply, Exception):

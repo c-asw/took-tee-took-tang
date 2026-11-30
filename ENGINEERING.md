@@ -34,6 +34,15 @@
 ### สำหรับ FE: พฤติกรรมและ field นอก contract
 `contracts/openapi.yaml` ยังเป็นสัญญาหลัก API ไม่ได้เปลี่ยน field หรือ enum ที่มีอยู่ แต่ใส่ field เพิ่มใน response และมีพฤติกรรมที่สัญญาไม่ได้เขียนไว้ตามด้านล่าง ตัวอย่าง JSON ทุกตัวในหัวข้อนี้ดึงจาก API จริงเมื่อ 30 พ.ย. 2569
 
+#### เปลี่ยนใน contract 1.2.0 (30 พ.ย. 2569 13:50 น.)
+- เพิ่มชนิด `medical_sharps` ("เข็มฉีดยาและของมีคมทางการแพทย์") ใน `WasteCode` ได้ `guidance.kind: "dropoff"`, `bin_code: null`, `question: null` และ `guidance.note_th` บอกวิธีเก็บแบบขยะติดเชื้อ ค้นจุดรับได้ `items: []` พร้อม `note_th` และอยู่ใน `plan.unmatched` เสมอ ถ้า type หรือ dropdown "แก้ชนิด" สร้างจาก enum ต้องเพิ่มชนิดนี้
+- เพิ่ม `GET /v1/map-points?area_id=&kind=` คืนทุกจุดสำหรับแผนที่เดียวใน `points` (array) พร้อม `counts` ต่อชนิด และ `kinds` (ชื่อไทย คำเตือน และแหล่งที่มาต่อชนิด ให้แสดงคำเตือนคู่กับหมุด)
+  - `kind`: `district_office` 50, `material_site` 147, `demo_dropoff` 15, `operator` 1 (AIS), `hazardous_point` 1,510 (กรมควบคุมมลพิษ 2563 จาก `references/bkk_hazardous_waste_dropoff.xlsx` เฉพาะแถวที่มีพิกัด ตัดสำนักงานเขตที่ซ้ำออก)
+  - ทุกจุดมี `point_id`, `kind`, `name_th`, `lat`, `lng`, `district_th`, `area_id` (null ถ้าไม่อยู่ใน 5 เขตสาธิต), `is_demo`, `source_url` (null เฉพาะจุดสาธิต), `source_th`, `accepts_th`, `directions_label_th` ("ดูเส้นทางสาธิต" สำหรับจุดสาธิต)
+  - ทั้งกรุงเทพฯ ราว 1.1 MB ให้กรองด้วย `area_id` (บางนาราว 30 KB) หรือ `kind` (ส่งได้หลายค่า `?kind=demo_dropoff&kind=operator`)
+  - ใช้แสดงผลอย่างเดียว การอยู่บนแผนที่ไม่ได้แปลว่ารับชิ้นนั้น การคัดจุดที่รับชิ้นนี้ยังใช้ `/v1/dropoffs` เหมือนเดิม จุด `hazardous_point` จึงไม่ถูกเสนอเป็นจุดรับแบตบวมหรือเข็ม
+- API ไม่ได้ gzip response เพราะ proxy ฝั่ง FE ที่คัด header ต่ออาจส่ง `content-encoding` ผิดกับ body ที่ถอดแล้ว
+
 #### พฤติกรรมที่ต้องทำตาม
 1. `POST /v1/analyses` คืน `status_url` เป็น `/v1/analyses/{id}` เสมอ browser เติม `/api` เองครั้งเดียว
 2. ภาพที่ไม่มีขยะได้ `status: completed` + `items: []` ส่วนงานล้มได้ `status: failed` + `error {message, retryable, detail}` จะลองใหม่ต้อง POST งานใหม่ ค่า `detail` ที่เป็นไปได้คือ `ollama_unreachable`, `model_timeout`, `model_invalid_output`, `model_not_found`, `analysis_timeout`, `internal_error:*`
@@ -121,3 +130,42 @@
 - ยังไม่ได้ทดสอบ POST รูปผ่านเว็บ (`/api/v1/analyses` ผ่าน Next proxy) เพราะ branch FE ยังไม่มี ต้องทำหลังรวม branch
 - job เก็บในหน่วยความจำ (สูงสุด 500 งาน) รีสตาร์ต API แล้วงานเดิมหาย
 - ถังแดง (`red`) มีใน enum แต่กฎตอนนี้ส่งขยะอันตรายไปจุดรับ (`kind=dropoff`) ไม่ส่งลงถัง
+
+## การทดลอง `medical_sharps` (branch `exp/medical-sharps`, ยังไม่ merge) · 30 พ.ย. 2569 12:00–12:40 น.
+เพิ่มชนิด `medical_sharps` ("เข็มฉีดยาและของมีคมทางการแพทย์") เพื่อดูว่าโมเดลแยกเข็มฉีดยาได้ไหม และกระทบชนิดเดิมหรือไม่
+
+### สิ่งที่แก้
+- `contracts/openapi.yaml` เพิ่ม `medical_sharps` ใน `WasteCode` (ต้องให้ Lead อนุมัติก่อน merge และ FE ต้องรู้จักชนิดนี้)
+- `references/waste-types.json` และ `services/api/reference/waste-types.json` เพิ่มชื่อไทย
+- กฎ: `kind: "dropoff"`, `bin_code: null`, ไม่มีคำถาม, `note_th` บอกวิธีเก็บ (ห้ามทิ้งถังทั่วไป/รีไซเคิล ห้ามสวมปลอกคืน ใส่ขวดแข็งปิดฝา เขียน "ขยะติดเชื้อ" ถามโรงพยาบาล คลินิก หรือศูนย์บริการสาธารณสุข) ทะเบียนยังไม่มีจุดรับขยะติดเชื้อที่มีแหล่งอ้างอิง ชิ้นนี้จึงอยู่ใน `plan.unmatched` เสมอ และ `/v1/dropoffs` คืนว่าง
+- `vision.py` (ไม่แก้ `prompts/vision-system.txt`)
+  1. ประโยคใน DETECT_USER บอกว่า syringe, hypodermic needle, lancet, pen needle คือ `medical_sharps`
+  2. ถ้ารอบแรกไม่เจอเข็ม ถามโมเดลอีกครั้งเฉพาะเรื่องเข็ม (`sharps_scan`) แล้วตรวจ crop ทุกกรอบที่ได้ (`sharps_crop`) เก็บเฉพาะที่ตอบว่าเป็นเข็ม ใช้เวลาเพิ่มราว 0.4 s ต่อรูปเมื่อไม่มีเข็ม
+  3. เศษอาหารที่ไม่ได้อยู่บนจาน/ชาม/แก้ว ตรวจ crop ว่าเป็นเปลือกผลไม้ อาหาร หรือไม่ใช่อาหาร (`food_crop`) ไม่ใช่อาหารจะถูกตัดทิ้ง (เดิมตรวจเฉพาะกรณีมีเศษอาหารชิ้นเดียวและไม่มี scene object)
+  4. ตรวจ crop ถ่านบนจาน ตอบได้เพิ่มว่าเป็นก้นบุหรี่ ฝาขวด หรือเข็ม เคยลองตรวจ crop ถ่านทุกชิ้น แต่เพิ่มเวลาราว 4 s ต่อรูปและไม่ช่วยรูป S07 จึงไม่ใช้
+- pytest 45 ข้อผ่าน (`tests/test_sharps.py` 10 ข้อ)
+- `tools/eval_photos.py` ให้คะแนน API ที่รันอยู่กับ manifest รูปที่ติดป้ายแล้ว รูปและ manifest อยู่นอก repo ที่ `~/ai-skill-war/test-photos/`
+
+### ผลวัด (โมเดลจริง, เขตบางนา)
+ชุด tune 13 รูปใช้ปรับ ชุด holdout 12 รูปแยกไว้วัดอย่างเดียว ไม่ได้ใช้ปรับ
+| ชุด | ตัวชี้วัด | main | v1 (enum + ประโยค) | v3 (+ scan + crop) |
+|---|---|---|---|---|
+| tune | เข็มที่เจอ | 0/12 | 9/12 | 10/12 |
+| tune | รูปที่มีเข็มและเจออย่างน้อย 1 | 0/8 | 6/8 | 6/8 |
+| tune | ชิ้นผิดชนิดอื่น | 5 | 5 | 4 |
+| holdout | เข็มที่เจอ | 0/14 | 6/14 | 9/14 |
+| holdout | รูปที่มีเข็มและเจออย่างน้อย 1 | 0/6 | 4/6 | 5/6 |
+| holdout | ชิ้นผิดชนิดอื่น | 4 | 0 | 0 |
+| ทั้งสองชุด | รูปที่ไม่มีเข็ม (ปากกา หลอด ปรอทวัดไข้ ปิเปต ก้นบุหรี่ ของเล่น ขวด อาหาร) ถูกเรียกว่าเข็ม | 0/11 | 0/11 | 0/11 |
+| rehearsal | ชนิดและจำนวนเท่าเดิม | 7/7 | 7/7 | 7/7 |
+
+- main เรียกเข็มผิดเป็นถ่าน (V03, V05, S07) และขวด (S08 → ถังเหลือง) v3 ไม่เหลือกรณีที่เข็มถูกส่งไปถังเหลือง
+- นับเข็มเกิน 5 ชิ้นใน holdout (V02 นับเข็มกับปลอกแยกกัน, V05 นับปลอกส้ม, V06 นับกระบอกแก้วที่ถอดแยก) ไม่อันตรายเพราะทุกชิ้นได้คำแนะนำแบบขยะติดเชื้อ
+- ยังพลาด: S02 (ชุดสายน้ำเกลือ), S08 (เข็มปากกาในซอง), V04 (เข็มเล็กบนถนนรก), เข็มเปล่าใน V01 ได้ 3/6
+- ผิดที่เหลือ: S03 ของเล่นสีส้ม 1 ชิ้นเป็นเปลือกผลไม้ (v1 มีเศษอาหารปลอม 2 ชิ้น), S07 ก้นบุหรี่ 3 ชิ้นเป็นถ่าน (ผิดตั้งแต่ main)
+- เวลา server ของรูป rehearsal กับ v3: 3.2–7.7 s ช่วงทดสอบ FE ใช้ Ollama ตัวเดียวกันอยู่ เวลาบางรูปจึงยาวขึ้น
+
+### ที่มาของรูปทดสอบ (Wikimedia Commons, ไม่ได้ใส่ใน repo)
+- S01, S03, S04: Biscuitroot, CC BY-SA 4.0 · S02: U.S. FDA, public domain · S05: Nadina Wiórkiewicz, CC BY-SA 3.0 · S06: Intropin, CC BY-SA 3.0 · S07: GoToVan, CC BY 2.0 · S08: Marius Vassnes, CC BY-SA 4.0
+- C01: Augustus Binu, CC BY-SA 3.0 · C02: Kevin Brown, CC BY-SA 4.0 · C03 "Plastic straws (42397305105).jpg" CC BY 2.0 · C04 "Littered plastic bottle.jpg" CC BY-SA 4.0 · C05 "Plastic Bottle Litter in Bora Bora.jpg" CC0
+- holdout: V01, V06 "Hypodermic needle (1).JPG" Intropin CC BY-SA 3.0 / "SyringeAllGlass.jpg" Nwbeeson CC BY-SA 4.0 · V02 "Hypodermic needle with needle cap.jpeg" CC BY-SA 2.5 · V03 "Insulin syringe foto.jpg" CC BY-SA 4.0 · V04 "Hypodermic needles on Station St.jpg" Trumpeteerx CC BY-SA 4.0 · V05 "Heroin paraphernalia.jpg" Matthew T Rader CC BY-SA 4.0 · X01 "Clinical thermometer 38.7.JPG" Menchi CC BY-SA 3.0 · X02 "Plastic pipette-5ml.jpg" Nadina Wiórkiewicz CC BY-SA 3.0 · X03 "Cigarette butts in a smoke-free area.jpg" quellatizia CC BY-SA 4.0 · X04 "Grey toy car.jpg" Jebulon CC0 · X05 "Food waste Seoul.jpg" kallerna CC BY-SA 4.0 · X06 "Banquet food waste.jpg" Celiafung CC BY-SA 3.0

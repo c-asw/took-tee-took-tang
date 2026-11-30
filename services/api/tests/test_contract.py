@@ -30,6 +30,9 @@ def test_every_endpoint_matches_contract(client, ollama):
     check("/v1/waste-types", "get", client.get("/v1/waste-types"))
     check("/v1/directory", "get", client.get("/v1/directory"))
     check("/v1/material-sites", "get", client.get("/v1/material-sites"))
+    check("/v1/map-points", "get", client.get("/v1/map-points"))
+    check("/v1/map-points", "get", client.get("/v1/map-points", params={"area_id": "bkk-bang-khae", "kind": "operator"}))
+    check("/v1/map-points", "get", client.get("/v1/map-points", params={"area_id": "nowhere"}))
 
     from conftest import jpeg_bytes
     post = client.post("/v1/analyses", data={"area_id": "bkk-bang-na"},

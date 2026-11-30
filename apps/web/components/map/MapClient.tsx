@@ -24,7 +24,16 @@ import {
 import { PinGlyph } from "./PinGlyph";
 import { SOURCE_LABEL } from "./pins";
 import { conditionLabel, registryMaterialFor, SHORT_WASTE_LABELS } from "@/lib/labels";
-import { fromDropoff, fromOffice, fromOperator, fromRecycling, fromSite, telHref, type MapPoint } from "@/lib/points";
+import {
+  fromDropoff,
+  fromOffice,
+  fromOperator,
+  fromRecycling,
+  fromSite,
+  mergePoints,
+  telHref,
+  type MapPoint,
+} from "@/lib/points";
 import { BIN_INFO } from "@/lib/labels";
 import * as session from "@/lib/session";
 import type { Area, DropoffsResponse, Item, Job, Office, Plan, Site } from "@/lib/types";
@@ -264,11 +273,13 @@ export function MapClient() {
     if (nearScope && userLoc) {
       const listed = (dropoffs?.items ?? []).map((point) => fromDropoff(point, districtOf(point.area_id)));
       const registry = nearestPoints(
-        [...listed.filter((point) => !point.isDemo), ...(sites ?? []).map(fromSite)].filter((point) => matchesQuery(point, key)),
+        mergePoints([...listed.filter((point) => !point.isDemo), ...(sites ?? []).map(fromSite)]).filter((point) =>
+          matchesQuery(point, key),
+        ),
         userLoc,
         { radiusKm: 5, min: 3, max: 12 },
       );
-      const demo = withDistance(listed.filter((point) => point.isDemo && matchesQuery(point, key)), userLoc);
+      const demo = withDistance(mergePoints(listed.filter((point) => point.isDemo && matchesQuery(point, key))), userLoc);
       const officeRows = nearestPoints((offices ?? []).map(fromOffice).filter((point) => matchesQuery(point, key)), userLoc, {
         radiusKm: 0,
         min: 2,
@@ -312,13 +323,14 @@ export function MapClient() {
             return fromRecycling(option, site, matched);
           });
       const listed = dropoffs?.items ?? [];
-      const registry = [
+      // A registry site can be both a /v1/dropoffs match and a plan recycling option: one card for it.
+      const registry = mergePoints([
         ...listed.filter((point) => !point.is_demo).map((point) => fromDropoff(point, districtOf(point.area_id))),
         ...recycling,
-      ];
-      const demo = listed.filter((point) => point.is_demo).map((point) => fromDropoff(point, districtOf(point.area_id)));
-      const operators = (dropoffs?.phone_battery_options ?? []).map((operator) =>
-        fromOperator(operator, districtOf(operator.area_id)),
+      ]);
+      const demo = mergePoints(listed.filter((point) => point.is_demo).map((point) => fromDropoff(point, districtOf(point.area_id))));
+      const operators = mergePoints(
+        (dropoffs?.phone_battery_options ?? []).map((operator) => fromOperator(operator, districtOf(operator.area_id))),
       );
       return [
         {
@@ -346,11 +358,12 @@ export function MapClient() {
     }
 
     const listed = (dropoffs?.items ?? []).map((point) => fromDropoff(point, districtOf(point.area_id)));
-    const registry = [
+    // The BE's browse list already contains the district's registry sites; merge them with /v1/material-sites.
+    const registry = mergePoints([
       ...listed.filter((point) => !point.isDemo),
       ...(sites ?? []).filter((site) => sameDistrict(site.district_th, area.district_th)).map(fromSite),
-    ].filter((point) => matchesQuery(point, key));
-    const demo = listed.filter((point) => point.isDemo && matchesQuery(point, key));
+    ]).filter((point) => matchesQuery(point, key));
+    const demo = mergePoints(listed.filter((point) => point.isDemo && matchesQuery(point, key)));
     const officeRows = (offices ?? [])
       .filter((office) => sameDistrict(office.district_th, area.district_th))
       .map(fromOffice)
@@ -571,6 +584,7 @@ export function MapClient() {
                 {item.origin === "user" && <Chip tone="terra">ผู้ใช้เพิ่ม</Chip>}
               </div>
             )}
+
             {areaMismatch && (
               <p className="status status--info">
                 <Icon name="info" />

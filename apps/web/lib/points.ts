@@ -28,17 +28,59 @@ export interface MapPoint {
   distanceKm?: number;
 }
 
+/** Optional fields the BE adds to a drop-off Point beyond the contract; read them only when present. */
+interface PointExtras {
+  source_url?: string | null;
+  district_th?: string | null;
+  project?: string | null;
+  materials_th?: string[] | null;
+  matched_materials_th?: string[] | null;
+}
+
 export function fromDropoff(point: Point, district?: string): MapPoint {
+  const extra = point as Point & PointExtras;
   return {
     id: point.point_id,
     source: point.is_demo ? "demo" : "registry",
     pinKind: point.pin_type,
     isDemo: point.is_demo,
     name: point.name_th,
-    district,
+    district: extra.district_th ?? district,
     lat: point.lat,
     lng: point.lng,
+    sourceUrl: !point.is_demo && extra.source_url ? extra.source_url : undefined,
+    sourceLabel: !point.is_demo && extra.source_url ? "ทะเบียน Greener Bangkok" : undefined,
+    project: extra.project ?? undefined,
+    materials: extra.materials_th?.length ? extra.materials_th : undefined,
+    matchedMaterials: extra.matched_materials_th?.length ? extra.matched_materials_th : undefined,
   };
+}
+
+const unionList = (a?: string[], b?: string[]) => (a || b ? [...new Set([...(a ?? []), ...(b ?? [])])] : undefined);
+
+/**
+ * One card per point id. The same registry site can arrive from /v1/dropoffs, /v1/material-sites and
+ * plan.recycling_options; the first entry keeps its identity and later ones only fill what it lacks.
+ */
+export function mergePoints(points: MapPoint[]): MapPoint[] {
+  const byId = new Map<string, MapPoint>();
+  for (const point of points) {
+    const previous = byId.get(point.id);
+    if (!previous) {
+      byId.set(point.id, point);
+      continue;
+    }
+    const merged: MapPoint = { ...previous };
+    for (const [key, value] of Object.entries(point) as [keyof MapPoint, MapPoint[keyof MapPoint]][]) {
+      const current = merged[key];
+      const missing = current === undefined || current === null || (Array.isArray(current) && current.length === 0);
+      if (missing && value !== undefined) (merged as unknown as Record<string, unknown>)[key] = value;
+    }
+    merged.itemIds = unionList(previous.itemIds, point.itemIds);
+    merged.matchedMaterials = unionList(previous.matchedMaterials, point.matchedMaterials);
+    byId.set(point.id, merged);
+  }
+  return [...byId.values()];
 }
 
 export function fromOperator(operator: Operator, district?: string): MapPoint {

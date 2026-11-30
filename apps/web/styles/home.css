@@ -299,3 +299,31 @@
     transition: none;
   }
 }
+
+/* ---------- Offline page ---------- */
+
+.offline {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  max-width: 560px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 20px var(--gutter) 40px;
+}
+
+.offline__card {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 24px 20px;
+}
+
+.offline__title {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+}
+
+.offline__hint {
+  color: var(--ink-soft);
+}

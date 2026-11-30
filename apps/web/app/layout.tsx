@@ -11,7 +11,6 @@ export const metadata: Metadata = {
   },
   description: "ถ่ายรูปของที่จะทิ้ง แล้วดูว่าแต่ละชิ้นลงถังไหนหรือนำไปส่งจุดรับใดในกรุงเทพฯ",
   applicationName: "ถูกที่ถูกทาง",
-  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     title: "ถูกที่ถูกทาง",

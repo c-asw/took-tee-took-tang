@@ -34,8 +34,12 @@ function jsonError(status: number, detail: string) {
   return Response.json({ detail }, { status, headers: { "cache-control": "no-store" } });
 }
 
+// Only the contract's surface is reachable through the web origin (no /docs, /openapi.json, etc.).
+const ALLOWED_ROOTS = new Set(["v1", "health"]);
+
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
+  if (!path.length || !ALLOWED_ROOTS.has(path[0])) return jsonError(404, "Not found");
   const target = `${beOrigin()}${toUpstreamPath(path)}${request.nextUrl.search}`;
 
   const headers = new Headers();

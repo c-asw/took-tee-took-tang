@@ -205,12 +205,17 @@
 }
 
 .mappage__loading {
-  color: var(--muted);
+  color: var(--ink-soft);
 }
 
 .mappage__credit {
   font-size: 0.8125rem;
-  color: var(--muted);
+  color: var(--ink-soft);
+}
+
+/* Hints sit on cream here, where --muted falls under 4.5:1. */
+.mappage .field__hint {
+  color: var(--ink-soft);
 }
 
 .point-section {

@@ -9,7 +9,7 @@
 .hero {
   position: relative;
   overflow: clip;
-  padding: 18px var(--gutter) 30px;
+  padding: 18px var(--gutter) 46px;
 }
 
 .hero__inner {
@@ -160,7 +160,8 @@
   margin-top: 0.3em;
   font-size: clamp(3.25rem, 19vw, 6rem);
   font-weight: 800;
-  line-height: 1.1;
+  /* Tight enough for a poster, loose enough that ู on line 1 never meets line 2. */
+  line-height: 1.05;
   letter-spacing: 0;
   text-wrap: nowrap;
 }
@@ -179,13 +180,13 @@
 
 .hero__lede {
   max-width: 34rem;
-  margin-top: 12px;
+  margin-top: 10px;
   font-size: 1.125rem;
   line-height: 1.6;
 }
 
 .hero__actions {
-  margin-top: 22px;
+  margin-top: 28px;
 }
 
 .photo-actions {
@@ -208,7 +209,7 @@
 }
 
 .hero__explore {
-  margin-top: 12px;
+  margin-top: 30px;
 }
 
 @media (min-width: 960px) {

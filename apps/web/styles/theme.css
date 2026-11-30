@@ -269,13 +269,14 @@ a:hover {
   --btn-bg: #efe6d4;
 }
 
-/* Analyze uses terra with ink text: ink on #d85e3f is 4.3:1, used at 18px bold (large text). */
+/* Analyze uses terra with ink text. */
 .btn--analyze {
   --btn-bg: var(--terra);
   --btn-fg: var(--ink);
   --btn-edge: var(--terra-dark);
   --btn-border: var(--terra);
-  font-size: var(--text-lg);
+  /* 19px bold counts as large text, where ink on terra (4.25:1) passes. */
+  font-size: 1.1875rem;
 }
 
 .btn--analyze:hover {

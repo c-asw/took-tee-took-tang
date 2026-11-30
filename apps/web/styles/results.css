@@ -3,7 +3,8 @@
 .workspace {
   display: grid;
   gap: 20px;
-  max-width: 1180px;
+  /* Same content edge as .hero__inner (1180px + the side padding). */
+  max-width: calc(1180px + 2 * var(--gutter));
   margin: 0 auto;
   padding: 0 var(--gutter);
 }
@@ -105,7 +106,8 @@
 
 .dropzone__hint {
   font-size: var(--text-sm);
-  color: var(--muted);
+  /* --muted on cream is 4.3:1; small text on cream uses ink-soft. */
+  color: var(--ink-soft);
 }
 
 .samples {
@@ -303,35 +305,26 @@
   box-shadow: 0 0 0 2px var(--ink);
 }
 
-/* Scanning: one acid line sweeps the photo while the model reads it. */
+/* Scanning: a soft acid band sweeps the whole photo while the model reads it. */
 .overlay.is-scanning .overlay__frame::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 3px;
-  background: var(--acid);
-  box-shadow:
-    0 0 0 1px #15223733,
-    0 6px 18px #e8ef6399;
+  inset: 0;
+  background-image: linear-gradient(180deg, #e8ef6300 0%, #e8ef6366 42%, #e8ef63cc 50%, #e8ef6366 58%, #e8ef6300 100%);
+  background-size: 100% 36%;
+  background-repeat: no-repeat;
+  background-position: 0 -60%;
+  mix-blend-mode: multiply;
+  pointer-events: none;
   animation: scan-sweep 2.4s var(--ease-out) infinite;
 }
 
 @keyframes scan-sweep {
-  0% {
-    top: 0%;
-    opacity: 0;
+  from {
+    background-position: 0 -60%;
   }
-  12% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    top: 100%;
-    opacity: 0;
+  to {
+    background-position: 0 160%;
   }
 }
 
@@ -407,7 +400,7 @@
 }
 
 .results__loading {
-  color: var(--muted);
+  color: var(--ink-soft);
 }
 
 .item-list {
@@ -825,6 +818,12 @@
   color: var(--ink-soft);
 }
 
+.plan-row > .plan-row__items {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--ink);
+}
+
 .plan-row__link {
   flex: none;
 }
@@ -895,6 +894,7 @@
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
     align-items: start;
     gap: 28px;
+    max-width: 1260px;
     padding: 0 40px;
   }
 

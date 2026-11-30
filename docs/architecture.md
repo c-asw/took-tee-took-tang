@@ -1,0 +1,5 @@
+# FE และ BE ใช้อะไรร่วมกัน
+FE รับผิดชอบ apps/web และใช้ Next.js App Router, TypeScript, MapLibre GL, PMTiles แยกส่วน upload/review/directory ออกจาก HTTP client กับ map adapter เอาไฟล์จาก toolchain/web เป็นฐาน พร้อมล็อกรุ่นและ type packages JSON ใช้ตาม OpenAPI ชื่อ field, enum, หน่วย และสถานะตรงกันทั้งสองเครื่อง
+BE รับผิดชอบ services/api และ compose.yaml ที่ root ใช้ Python 3.12, FastAPI, Pillow, httpx, uvicorn แยกงานประมวลผลภาพ, adapter ของ Ollama, กฎการทิ้ง และทะเบียนสถานที่ คัดลอก toolchain/api และ toolchain/compose.yaml ไปตำแหน่งจริง
+โมเดล qwen3-vl:4b-instruct-q4_K_M รับพิกเซลจริงพร้อม schema JSON และ enum ที่อนุญาต ใช้ temperature 0 กำหนดจำนวน token/timeout ที่วัดได้ EXIF transpose ก่อน infer ตรวจ bbox integer 0..1000 แล้วหาร 1000 ครั้งเดียว เก็บ scene object สูงสุด 4 ตรวจ crop ซ้ำถ้าจานอาจถูกมองเป็นถ่าน ถามผู้ใช้เมื่อระบุเคมี/สภาพไม่ได้ JSON เสียให้ลองอีกครั้งแบบมีขอบเขต งานที่ล้มเหลวต้องแยกจากภาพว่าง
+ทะเบียน mock มีข้อกำหนดชนิดและสภาพต่อพิกัด แสดงเป็นสาธิตเสมอ Public directory มีที่มา ณ วัน snapshot ผู้ใช้ยืนยันว่าเป็นแบตโทรศัพท์จริงก่อนเสนอแยกเป็นตัวเลือกตามโครงการ AIS สำนักงานเขตเป็นรายการติดต่อ คำว่า “พลาสติก” ในไดเรกทอรีไม่ได้ยืนยันว่ารับฟิล์มทุกชนิด

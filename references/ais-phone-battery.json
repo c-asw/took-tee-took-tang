@@ -1,0 +1,22 @@
+{
+  "point_id": "ais-the-mall-bang-kae",
+  "name_th": "AIS Shop เดอะมอลล์ บางแค",
+  "area_id": "bkk-bang-khae",
+  "lat": 13.7124899,
+  "lng": 100.4083038,
+  "is_demo": false,
+  "accepted_product": "phone_battery",
+  "conditions": [
+    "normal",
+    "swollen"
+  ],
+  "pin_type": "hazardous",
+  "address_th": "เดอะมอลล์ บางแค ถนนเพชรเกษม เขตบางแค กรุงเทพฯ",
+  "opening_hours_th": "ตรวจสอบกับสาขาก่อนเดินทาง",
+  "note_th": "โครงการ AIS E-Waste รับแบตเตอรี่โทรศัพท์ รวมถึงแบตบวม โปรดสอบถามพนักงานก่อนนำไปส่ง",
+  "source_url": "https://sustainability.ais.co.th/th/sustainability-projects/ais-ewaste/collection-channels",
+  "policy_url": "https://sustainability.ais.co.th/th/update/e-waste/323/how-to-dispose-of-a-swollen-battery-safely",
+  "location_url": "https://www.ais.th/consumers/privileges/serenade/club",
+  "operator_pin_url": "https://maps.app.goo.gl/Sx54S23FN3QHqw358",
+  "reviewed_on": "2026-11-29"
+}

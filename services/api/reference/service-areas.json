@@ -1,0 +1,47 @@
+[
+  {
+    "area_id": "bkk-bang-khae",
+    "name_th": "บางแค",
+    "district_th": "เขตบางแค",
+    "centroid": {
+      "lat": 13.711,
+      "lng": 100.392
+    }
+  },
+  {
+    "area_id": "bkk-nong-khaem",
+    "name_th": "หนองแขม",
+    "district_th": "เขตหนองแขม",
+    "centroid": {
+      "lat": 13.7046,
+      "lng": 100.3496
+    }
+  },
+  {
+    "area_id": "bkk-bang-na",
+    "name_th": "บางนา",
+    "district_th": "เขตบางนา",
+    "centroid": {
+      "lat": 13.668,
+      "lng": 100.605
+    }
+  },
+  {
+    "area_id": "bkk-prawet",
+    "name_th": "ประเวศ",
+    "district_th": "เขตประเวศ",
+    "centroid": {
+      "lat": 13.717,
+      "lng": 100.694
+    }
+  },
+  {
+    "area_id": "bkk-bang-khen",
+    "name_th": "บางเขน",
+    "district_th": "เขตบางเขน",
+    "centroid": {
+      "lat": 13.873,
+      "lng": 100.596
+    }
+  }
+]

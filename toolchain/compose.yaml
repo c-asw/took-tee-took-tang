@@ -1,0 +1,16 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11436}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports: ["${BIND_IP:-127.0.0.1}:${API_PORT:-8000}:8000"]
+  web:
+    build: ./apps/web
+    environment:
+      BE_ORIGIN: http://api:8000
+    depends_on: [api]
+    ports: ["${BIND_IP:-127.0.0.1}:${WEB_PORT:-3000}:3000"]

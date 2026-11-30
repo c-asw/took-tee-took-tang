@@ -1,0 +1,15 @@
+{
+  "food_waste": "เศษอาหาร",
+  "fruit_peel": "เปลือกผลไม้",
+  "plastic_bottle": "ขวดพลาสติก",
+  "aluminum_can": "กระป๋องอะลูมิเนียม",
+  "snack_wrapper": "ซองขนม",
+  "plastic_bag": "ถุงพลาสติก",
+  "battery_unknown": "ถ่านหรือแบตเตอรี่ที่ยังไม่ทราบชนิด",
+  "battery_alkaline": "ถ่านอัลคาไลน์",
+  "battery_rechargeable": "ถ่านชาร์จ",
+  "battery_lithium": "แบตเตอรี่ลิเธียม",
+  "mobile_phone": "โทรศัพท์มือถือ",
+  "light_bulb": "หลอดไฟ",
+  "battery_other_unknown": "ถ่านชนิดอื่น / อ่านฉลากไม่ออก"
+}

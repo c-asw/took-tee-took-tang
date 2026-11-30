@@ -1,0 +1,426 @@
+[
+  {
+    "point_id": "dp-bang-khae-phone-shop",
+    "area_id": "bkk-bang-khae",
+    "name_th": "จุดทดลอง ร้านซ่อมมือถือ เพชรเกษม 63",
+    "lat": 13.7135,
+    "lng": 100.4045,
+    "accepts": [
+      {
+        "waste_type_code": "battery_lithium",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "mobile_phone",
+        "conditions": [
+          "normal"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-bang-khae-district-office",
+    "area_id": "bkk-bang-khae",
+    "name_th": "จุดทดลอง สำนักงานเขตบางแค (ขยะอันตราย)",
+    "lat": 13.7108,
+    "lng": 100.392,
+    "accepts": [
+      {
+        "waste_type_code": "battery_unknown",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "battery_alkaline",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "battery_rechargeable",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "battery_lithium",
+        "conditions": [
+          "normal",
+          "swollen"
+        ]
+      },
+      {
+        "waste_type_code": "mobile_phone",
+        "conditions": [
+          "normal",
+          "swollen",
+          "broken"
+        ]
+      },
+      {
+        "waste_type_code": "light_bulb",
+        "conditions": [
+          "normal",
+          "broken"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-bang-khae-mall-battery",
+    "area_id": "bkk-bang-khae",
+    "name_th": "จุดทดลอง กล่องรับถ่าน ห้างย่านบางแค",
+    "lat": 13.7125,
+    "lng": 100.3995,
+    "accepts": [
+      {
+        "waste_type_code": "battery_unknown",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "battery_alkaline",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "battery_rechargeable",
+        "conditions": [
+          "normal"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-bang-khae-film-bag",
+    "area_id": "bkk-bang-khae",
+    "name_th": "จุดทดลอง จุดรับถุงฟิล์ม ซูเปอร์มาร์เก็ตบางแค",
+    "lat": 13.706,
+    "lng": 100.387,
+    "accepts": [
+      {
+        "waste_type_code": "plastic_bag",
+        "conditions": [
+          "clean_dry"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "recycling"
+  },
+  {
+    "point_id": "dp-bang-na-ewaste",
+    "area_id": "bkk-bang-na",
+    "name_th": "จุดทดลอง กล่องรับขยะอิเล็กทรอนิกส์ บางนา",
+    "lat": 13.6685,
+    "lng": 100.604,
+    "accepts": [
+      {
+        "waste_type_code": "mobile_phone",
+        "conditions": [
+          "normal",
+          "broken"
+        ]
+      },
+      {
+        "waste_type_code": "battery_lithium",
+        "conditions": [
+          "normal"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-bang-na-bulb-battery",
+    "area_id": "bkk-bang-na",
+    "name_th": "จุดทดลอง จุดรับหลอดไฟและถ่าน บางนา",
+    "lat": 13.6655,
+    "lng": 100.615,
+    "accepts": [
+      {
+        "waste_type_code": "light_bulb",
+        "conditions": [
+          "normal",
+          "broken"
+        ]
+      },
+      {
+        "waste_type_code": "battery_alkaline",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "battery_unknown",
+        "conditions": [
+          "normal"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-bang-khen-district-office",
+    "area_id": "bkk-bang-khen",
+    "name_th": "จุดทดลอง สำนักงานเขตบางเขน (ขยะอันตราย)",
+    "lat": 13.8735,
+    "lng": 100.5965,
+    "accepts": [
+      {
+        "waste_type_code": "battery_unknown",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "battery_alkaline",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "battery_lithium",
+        "conditions": [
+          "normal",
+          "swollen"
+        ]
+      },
+      {
+        "waste_type_code": "mobile_phone",
+        "conditions": [
+          "normal",
+          "swollen",
+          "broken"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-bang-khen-film-bag",
+    "area_id": "bkk-bang-khen",
+    "name_th": "จุดทดลอง จุดรับถุงฟิล์ม ตลาดบางเขน",
+    "lat": 13.866,
+    "lng": 100.605,
+    "accepts": [
+      {
+        "waste_type_code": "plastic_bag",
+        "conditions": [
+          "clean_dry"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "recycling"
+  },
+  {
+    "point_id": "dp-demo-bang-khae-special",
+    "area_id": "bkk-bang-khae",
+    "name_th": "จุดสาธิตรับขยะอันตรายเฉพาะทาง · บางแค",
+    "lat": 13.7122,
+    "lng": 100.3932,
+    "accepts": [
+      {
+        "waste_type_code": "battery_lithium",
+        "conditions": [
+          "broken"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-demo-nong-khaem-special",
+    "area_id": "bkk-nong-khaem",
+    "name_th": "จุดสาธิตรับขยะอันตรายเฉพาะทาง · หนองแขม",
+    "lat": 13.7058,
+    "lng": 100.3508,
+    "accepts": [
+      {
+        "waste_type_code": "mobile_phone",
+        "conditions": [
+          "normal",
+          "broken"
+        ]
+      },
+      {
+        "waste_type_code": "battery_lithium",
+        "conditions": [
+          "normal",
+          "broken"
+        ]
+      },
+      {
+        "waste_type_code": "battery_rechargeable",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "battery_alkaline",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "light_bulb",
+        "conditions": [
+          "normal",
+          "broken"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-demo-bang-na-special",
+    "area_id": "bkk-bang-na",
+    "name_th": "จุดสาธิตรับขยะอันตรายเฉพาะทาง · บางนา",
+    "lat": 13.6692,
+    "lng": 100.6062,
+    "accepts": [
+      {
+        "waste_type_code": "mobile_phone",
+        "conditions": [
+          "swollen"
+        ]
+      },
+      {
+        "waste_type_code": "battery_lithium",
+        "conditions": [
+          "broken",
+          "swollen"
+        ]
+      },
+      {
+        "waste_type_code": "battery_rechargeable",
+        "conditions": [
+          "normal"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-demo-bang-na-film",
+    "area_id": "bkk-bang-na",
+    "name_th": "จุดสาธิตรับถุงฟิล์ม · บางนา",
+    "lat": 13.6669,
+    "lng": 100.6039,
+    "accepts": [
+      {
+        "waste_type_code": "plastic_bag",
+        "conditions": [
+          "clean_dry"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "recycling"
+  },
+  {
+    "point_id": "dp-demo-prawet-special",
+    "area_id": "bkk-prawet",
+    "name_th": "จุดสาธิตรับขยะอันตรายเฉพาะทาง · ประเวศ",
+    "lat": 13.7182,
+    "lng": 100.6952,
+    "accepts": [
+      {
+        "waste_type_code": "mobile_phone",
+        "conditions": [
+          "normal",
+          "broken",
+          "swollen"
+        ]
+      },
+      {
+        "waste_type_code": "battery_lithium",
+        "conditions": [
+          "normal",
+          "broken",
+          "swollen"
+        ]
+      },
+      {
+        "waste_type_code": "battery_rechargeable",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "light_bulb",
+        "conditions": [
+          "normal",
+          "broken"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  },
+  {
+    "point_id": "dp-demo-prawet-film",
+    "area_id": "bkk-prawet",
+    "name_th": "จุดสาธิตรับถุงฟิล์ม · ประเวศ",
+    "lat": 13.7159,
+    "lng": 100.6929,
+    "accepts": [
+      {
+        "waste_type_code": "plastic_bag",
+        "conditions": [
+          "clean_dry"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "recycling"
+  },
+  {
+    "point_id": "dp-demo-bang-khen-special",
+    "area_id": "bkk-bang-khen",
+    "name_th": "จุดสาธิตรับขยะอันตรายเฉพาะทาง · บางเขน",
+    "lat": 13.8742,
+    "lng": 100.5972,
+    "accepts": [
+      {
+        "waste_type_code": "battery_lithium",
+        "conditions": [
+          "broken"
+        ]
+      },
+      {
+        "waste_type_code": "battery_rechargeable",
+        "conditions": [
+          "normal"
+        ]
+      },
+      {
+        "waste_type_code": "light_bulb",
+        "conditions": [
+          "normal",
+          "broken"
+        ]
+      }
+    ],
+    "is_demo": true,
+    "pin_type": "hazardous"
+  }
+]

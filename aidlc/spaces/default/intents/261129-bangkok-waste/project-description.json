@@ -1,0 +1,1 @@
+"Implement ถูกที่ถูกทาง Thai mobile PWA in apps/web and FastAPI in services/api using the frozen contracts/openapi.yaml and docs/requirements.md, docs/architecture.md, docs/tasks.md. Preserve Demo B design and run live local vision inference. Two developers integrate at BITEC via Tailscale. Local run and test only."

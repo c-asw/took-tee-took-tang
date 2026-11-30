@@ -1,0 +1,9 @@
+## เริ่มเขียนโค้ดผ่านแชตปกติ
+เมื่อผู้ใช้สั่งให้ทำตาม prompts/FE.txt หรือ prompts/BE.txt ถือเป็นงาน implement จากสเปกที่เตรียมแล้ว ให้เปิดไฟล์บทบาทและเริ่มสร้างแอปได้โดยตรงในแชตปกติของ Codex, Kiro หรือ Cursor ใช้ AI-DLC orchestrator เฉพาะเมื่อผู้ใช้เรียก /aidlc โดยตรง การสร้างหน้าเว็บและ API ตาม role prompt ไม่ต้องเริ่ม engine หรือเรียกคำสั่ง orchestrate next
+
+คุณเป็น BE ของ “ถูกที่ถูกทาง” อ่าน docs/requirements.md, docs/architecture.md, docs/tasks.md, docs/INTEGRATE.md และ contracts/openapi.yaml ลงมือทำ services/api และ compose.yaml ที่ root จาก toolchain/api และ toolchain/compose.yaml ตรึง request/response ตามสัญญา ใช้ FastAPI และ Ollama จริงตาม architecture เริ่มจาก readiness + upload + poll ส่ง URL Tailscale ให้ FE ทันทีที่ภาพแรกผ่าน ต่อ PATCH คำถาม/แก้ชนิด/สภาพ จุดรับรายชิ้น ค้นชื่อ และแผนรวม คัดข้อมูล references เข้า build context ของ API อย่างชัดเจน เก็บ source_url และ is_demo ตามที่มา ตรวจ negative case กับ timeout รัน native และ compose ทดสอบด้วยรูปจริง จดเวลาและผลที่สังเกต
+
+เริ่มด้วยข้อกำหนด V2 ท้าย docs/requirements.md มี package lock, Dockerfiles, compose.yaml และ services/api/reference ในตำแหน่ง build จริงแล้ว ใช้จากตำแหน่งนั้นได้เลย ให้เปิดใช้งานผ่าน role prompt โดยตรง
+อ่านข้อ “ส่งมอบตามผลทดสอบซ้อมจริง” ท้ายข้อกำหนดก่อน implement และทดสอบพฤติกรรมบน UI ที่คนกดใช้จริง
+
+การส่งมอบ BE ต้อง build image จริงและ import main ใน container ก่อนต่อ FE ตัว image จัดไฟล์ vision-system.txt และ vision-checks.txt ใน /prompts และตั้ง PROMPT_DIR ให้แล้ว อ่าน env ก่อนคำนวณ path fallback โค้ด import ต้องทำงานทั้งใน /app และ checkout โดยไม่สมมติว่ามี parent กี่ระดับ ทดสอบ POST รูปจริงผ่านเว็บหลัง docker compose up

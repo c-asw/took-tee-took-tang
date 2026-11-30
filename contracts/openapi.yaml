@@ -1,0 +1,847 @@
+openapi: 3.1.0
+info:
+  title: ถูกที่ถูกทาง API
+  version: 1.1.0
+servers:
+- url: /
+paths:
+  /health/ready:
+    get:
+      responses:
+        '200':
+          description: ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ready
+                - search_available
+                - model_available
+                - model
+                properties:
+                  ready: &id001
+                    type: boolean
+                  search_available: *id001
+                  model_available: *id001
+                  model: &id002
+                    type: string
+  /v1/areas:
+    get:
+      responses:
+        '200':
+          description: analysis areas
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - area_id
+                      - name_th
+                      - district_th
+                      - centroid
+                      properties:
+                        area_id: *id002
+                        name_th: *id002
+                        district_th: *id002
+                        centroid:
+                          type: object
+                          required:
+                          - lat
+                          - lng
+                          properties:
+                            lat: &id003
+                              type: number
+                            lng: *id003
+  /v1/waste-types:
+    get:
+      responses:
+        '200':
+          description: shared waste vocabulary
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - waste_type_code
+                      - name_th
+                      properties:
+                        waste_type_code:
+                          $ref: '#/components/schemas/WasteCode'
+                        name_th: *id002
+  /v1/analyses:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - image
+              - area_id
+              properties:
+                image:
+                  type: string
+                  format: binary
+                area_id:
+                  type: string
+      responses:
+        '202':
+          description: queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - analysis_id
+                - status_url
+                properties:
+                  analysis_id: *id002
+                  status_url: *id002
+        '400':
+          description: invalid image
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+        '413':
+          description: too large
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+        '422':
+          description: invalid parameter or body
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+  /v1/analyses/{analysis_id}:
+    get:
+      parameters:
+      - in: path
+        name: analysis_id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: job status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '404':
+          description: unknown job
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+        '422':
+          description: invalid parameter or body
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+  /v1/analyses/{analysis_id}/items/{item_id}:
+    patch:
+      parameters:
+      - in: path
+        name: analysis_id
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: item_id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemPatch'
+      responses:
+        '200':
+          description: updated item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '404':
+          description: unknown analysis/item
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+        '422':
+          description: invalid parameter or body
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+  /v1/analyses/{analysis_id}/manual-items/{client_uuid}:
+    put:
+      parameters:
+      - in: path
+        name: analysis_id
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: client_uuid
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualItemInput'
+      responses:
+        '200':
+          description: idempotently created or updated manual item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '404':
+          description: unknown analysis
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+        '409':
+          description: analysis is not completed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail: *id002
+        '422':
+          description: invalid client UUID, waste type, or bbox
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+  /v1/analyses/{analysis_id}/plan:
+    get:
+      parameters:
+      - in: path
+        name: analysis_id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: current deterministic journey plan
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - stops
+                - bins
+                - needs_answer
+                - unmatched
+                - recycling_options
+                properties:
+                  stops:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - point_id
+                      - name_th
+                      - item_ids
+                      properties:
+                        point_id: *id002
+                        name_th: *id002
+                        item_ids: &id004
+                          type: array
+                          items: *id002
+                  bins:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - bin_code
+                      - item_ids
+                      properties:
+                        bin_code:
+                          type: string
+                          enum:
+                          - green
+                          - yellow
+                          - blue
+                          - red
+                        item_ids: *id004
+                  needs_answer: *id004
+                  unmatched: *id004
+                  recycling_options:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - point_id
+                      - name_th
+                      - item_ids
+                      - lat
+                      - lng
+                      - project
+                      - source_url
+                      properties:
+                        point_id: *id002
+                        name_th: *id002
+                        item_ids: *id004
+                        lat: *id003
+                        lng: *id003
+                        project: *id002
+                        source_url: *id002
+        '404':
+          description: unknown analysis/item
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+        '422':
+          description: invalid parameter or body
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+  /v1/dropoffs:
+    get:
+      parameters:
+      - in: query
+        name: area_id
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: analysis_id
+        schema:
+          type: string
+      - in: query
+        name: item_id
+        schema:
+          type: string
+      - in: query
+        name: waste_type_code
+        schema:
+          $ref: '#/components/schemas/WasteCode'
+      - in: query
+        name: condition
+        schema:
+          type: string
+      - in: query
+        name: name
+        schema:
+          type: string
+      - in: query
+        name: phone_battery_confirmed
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: strictly eligible registry matches
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - phone_battery_options
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Point'
+                  phone_battery_options:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Operator'
+        '404':
+          description: unknown analysis/item
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+        '422':
+          description: invalid parameter or body
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - detail
+                properties:
+                  detail:
+                    oneOf:
+                    - *id002
+                    - type: array
+                      items:
+                        type: object
+  /v1/directory:
+    get:
+      responses:
+        '200':
+          description: all 50 BMA district offices
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - points
+                properties:
+                  points:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Office'
+  /v1/material-sites:
+    get:
+      responses:
+        '200':
+          description: source-listed material sites
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - points
+                properties:
+                  points:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Site'
+components:
+  schemas:
+    WasteCode:
+      type: string
+      enum:
+      - food_waste
+      - fruit_peel
+      - plastic_bottle
+      - aluminum_can
+      - snack_wrapper
+      - plastic_bag
+      - battery_unknown
+      - battery_other_unknown
+      - battery_alkaline
+      - battery_rechargeable
+      - battery_lithium
+      - mobile_phone
+      - light_bulb
+    Guidance:
+      type: object
+      required:
+      - kind
+      - bin_code
+      - question
+      properties:
+        kind:
+          type: string
+          enum:
+          - bin
+          - needs_answer
+          - dropoff
+          - no_guidance
+        bin_code:
+          anyOf:
+          - type: string
+            enum:
+            - green
+            - yellow
+            - blue
+            - red
+          - type: 'null'
+        question:
+          anyOf:
+          - &id006
+            type: object
+            required:
+            - key
+            - text_th
+            - choices
+            properties:
+              key: *id002
+              text_th: *id002
+              choices:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - value
+                  - label_th
+                  properties:
+                    value: *id002
+                    label_th: *id002
+          - type: 'null'
+    ItemPatch:
+      oneOf:
+      - type: object
+        required:
+        - action
+        - waste_type_code
+        properties:
+          action:
+            const: set_type
+          waste_type_code:
+            $ref: '#/components/schemas/WasteCode'
+      - type: object
+        required:
+        - action
+        - condition
+        properties:
+          action:
+            const: set_condition
+          condition: &id005
+            type: string
+            enum:
+            - normal
+            - swollen
+            - broken
+            - clean_dry
+            - soiled
+    ManualItemInput:
+      type: object
+      additionalProperties: false
+      required:
+      - waste_type_code
+      - bbox
+      properties:
+        waste_type_code:
+          $ref: '#/components/schemas/WasteCode'
+        bbox:
+          $ref: '#/components/schemas/BoundingBox'
+    BoundingBox: &id007
+      type: array
+      minItems: 4
+      maxItems: 4
+      items:
+        type: number
+        minimum: 0
+        maximum: 1
+      description: EXIF-corrected normalized [left,top,right,bottom] with positive
+        width and height
+    Item:
+      type: object
+      required:
+      - item_id
+      - waste_type_code
+      - condition
+      - bbox
+      - origin
+      - question
+      - guidance
+      properties:
+        item_id: *id002
+        waste_type_code:
+          $ref: '#/components/schemas/WasteCode'
+        condition:
+          anyOf:
+          - *id005
+          - type: 'null'
+        bbox:
+          $ref: '#/components/schemas/BoundingBox'
+        origin:
+          type: string
+          enum:
+          - model
+          - user
+        question:
+          anyOf:
+          - *id006
+          - type: 'null'
+        guidance:
+          $ref: '#/components/schemas/Guidance'
+    Job:
+      type: object
+      required:
+      - analysis_id
+      - status
+      - items
+      - area_id
+      - scene_objects
+      properties:
+        analysis_id: *id002
+        status:
+          type: string
+          enum:
+          - queued
+          - processing
+          - completed
+          - failed
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        area_id: *id002
+        scene_objects:
+          type: array
+          items:
+            type: object
+            required:
+            - object_code
+            - bbox
+            properties:
+              object_code:
+                type: string
+                enum:
+                - plate
+                - bowl
+                - cup
+                - utensil
+                - table
+                - hand
+                - container
+                - other_object
+              bbox:
+                anyOf:
+                - *id007
+                - type: 'null'
+        error:
+          type: object
+          required:
+          - message
+          - retryable
+          - detail
+          properties:
+            message: *id002
+            retryable: *id001
+            detail: *id002
+      allOf:
+      - if:
+          properties:
+            status:
+              const: failed
+        then:
+          required:
+          - error
+    Point:
+      type: object
+      required:
+      - point_id
+      - name_th
+      - area_id
+      - lat
+      - lng
+      - is_demo
+      - pin_type
+      properties:
+        point_id: *id002
+        name_th: *id002
+        area_id: *id002
+        lat: *id003
+        lng: *id003
+        is_demo: *id001
+        pin_type: &id008
+          type: string
+          enum:
+          - hazardous
+          - recycling
+          - mixed_collection
+    Operator:
+      type: object
+      required:
+      - point_id
+      - name_th
+      - area_id
+      - lat
+      - lng
+      - is_demo
+      - pin_type
+      - address_th
+      - source_url
+      - policy_url
+      - note_th
+      - opening_hours_th
+      properties:
+        point_id: *id002
+        name_th: *id002
+        area_id: *id002
+        lat: *id003
+        lng: *id003
+        is_demo: *id001
+        pin_type: *id008
+        address_th: *id002
+        source_url: *id002
+        policy_url: *id002
+        note_th: *id002
+        opening_hours_th: *id002
+    Office:
+      type: object
+      required:
+      - id
+      - name_th
+      - district_th
+      - lat
+      - lng
+      - telephone
+      - source_url
+      - type
+      properties:
+        id: *id002
+        name_th: *id002
+        district_th: *id002
+        lat: *id003
+        lng: *id003
+        telephone: *id002
+        source_url: *id002
+        type:
+          const: district_office
+    Site:
+      type: object
+      required:
+      - id
+      - name_th
+      - district_th
+      - lat
+      - lng
+      - materials_th
+      - project
+      - source_url
+      - type
+      properties:
+        id: *id002
+        name_th: *id002
+        district_th: *id002
+        lat: *id003
+        lng: *id003
+        materials_th:
+          type: array
+          items: *id002
+        project: *id002
+        source_url: *id002
+        type:
+          const: material_site

@@ -1,0 +1,1 @@
+ใช้สเปกและ contracts/openapi.yaml ที่เตรียมไว้ เริ่มแชตเขียนโค้ดปกติสองแชตพร้อมกัน ให้ FE ทำตาม prompts/FE.txt และ prompts/DESIGN.txt ใน apps/web ให้ BE ทำตาม prompts/BE.txt ใน services/api และ compose.yaml หากโจทย์หน้างานมีข้อเปลี่ยนแปลง ให้ทีมตกลงเฉพาะส่วนที่กระทบก่อน แล้วรวมงานด้วย prompts/INTEGRATE.txt

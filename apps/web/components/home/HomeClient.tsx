@@ -17,7 +17,7 @@ import { useGeolocation } from "@/components/geo/useGeolocation";
 import { api, describeError, isNetworkError } from "@/lib/api";
 import { boxFromCorners, boxLargeEnough } from "@/lib/bbox";
 import { sameDistrict, suggestArea } from "@/lib/geo";
-import { checkFile, checkPixels, photoProblemText, readPhotoMeta } from "@/lib/image";
+import { photoProblemText, PhotoPrepareError, prepareUpload, type PreparedPhoto } from "@/lib/image";
 import { SCENE_LABELS, wasteLabel } from "@/lib/labels";
 import { toProxyPath } from "@/lib/proxy-path";
 import * as session from "@/lib/session";
@@ -307,31 +307,20 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
   const acceptPhoto = useCallback(
     async (file: Blob, name: string) => {
       setPhotoError(null);
-      const problem = checkFile(file);
-      if (problem) {
-        setPhotoError(photoProblemText(problem, file));
-        return;
-      }
-      const url = URL.createObjectURL(file);
-      let meta;
+      // Upright, fitted inside 1280 x 1280, PNG. The prepared image is both uploaded and shown.
+      let prepared: PreparedPhoto;
       try {
-        meta = await readPhotoMeta(url);
-      } catch {
-        URL.revokeObjectURL(url);
-        setPhotoError(photoProblemText("decode"));
+        prepared = await prepareUpload(file, name);
+      } catch (error) {
+        setPhotoError(photoProblemText(error instanceof PhotoPrepareError ? error.problem : "decode", file));
         return;
       }
-      const pixels = checkPixels(meta);
-      if (pixels) {
-        URL.revokeObjectURL(url);
-        setPhotoError(photoProblemText(pixels, file, meta));
-        return;
-      }
+      const url = URL.createObjectURL(prepared.blob);
       const hadWork = state.phase !== "idle";
       clearJob();
       setPhoto((previous) => {
         if (previous) URL.revokeObjectURL(previous.url);
-        return { url, blob: file, name, width: meta.width, height: meta.height };
+        return { url, blob: prepared.blob, name, width: prepared.width, height: prepared.height };
       });
       setPhotoNote(hadWork ? "เปลี่ยนรูปแล้ว ผลวิเคราะห์เดิมถูกล้าง" : null);
       requestAnimationFrame(() =>

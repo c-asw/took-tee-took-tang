@@ -141,6 +141,8 @@ export function MapClient() {
     const analysisId = params.get("analysis_id");
     const itemId = params.get("item_id");
     setUrlArea(params.get("area"));
+    // An area named in the link is a choice; a silent location fix must not replace it.
+    if (params.get("area") && params.get("near") !== "1") setAreaPicked(true);
     setSelectedId(params.get("point"));
     const q = params.get("q") ?? "";
     setQuery(q);

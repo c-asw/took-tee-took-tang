@@ -22,7 +22,9 @@ export type IconName =
   | "refresh"
   | "crop"
   | "info"
-  | "offline";
+  | "offline"
+  | "text-size"
+  | "download";
 
 const PATHS: Record<IconName, ReactElement> = {
   camera: (
@@ -135,6 +137,19 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M3 3l18 18" />
       <path d="M8.5 16.3a5 5 0 0 1 7 0M5.2 13a9.6 9.6 0 0 1 4-2.4M14.6 10.6a9.6 9.6 0 0 1 4.2 2.4M2 9.5a14 14 0 0 1 4.4-2.8M11 5.6a14.2 14.2 0 0 1 11 3.9" />
       <path d="M12 19.6v.1" />
+    </>
+  ),
+  "text-size": (
+    <>
+      <path d="m2.5 19 5.5-14 5.5 14M4.6 13.8h6.8" />
+      <circle cx="18" cy="16" r="3" />
+      <path d="M21 12.5V19" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 3.5v11.5M7 10l5 5 5-5" />
+      <path d="M4.5 19.5h15" />
     </>
   ),
 };

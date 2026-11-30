@@ -67,6 +67,45 @@
   scrollbar-color: var(--line-strong) transparent;
 }
 
+/* ---------- Reading preferences (lib/display.ts sets these on <html>) ---------- */
+
+/* Every font size is in rem, so one root percentage scales all text. */
+html[data-text="sm"] {
+  font-size: 93.75%;
+}
+
+html[data-text="lg"] {
+  font-size: 115%;
+}
+
+html[data-text="xl"] {
+  font-size: 130%;
+}
+
+/*
+ * Bin palettes for colour vision deficiency. Not on :root only, so a swatch row can preview a palette.
+ * Checked with the Machado 2009 simulation (full severity): the closest pair of the four bins is
+ * ΔE2000 ≥ 24 under protanopia and deuteranopia (default palette: 11), and ≥ 25 under tritanopia
+ * (default: 10). White symbols keep ≥ 4.9:1 on every fill, ink keeps ≥ 9:1 on yellow.
+ */
+[data-palette="redgreen"] {
+  --bin-green: #127d74;
+  --bin-yellow: #f2c32c;
+  --bin-blue: #133986;
+  --bin-red: #b31919;
+}
+
+[data-palette="blueyellow"] {
+  --bin-blue: #4b2c9e;
+}
+
+[data-palette="default"] {
+  --bin-green: #2f7d4a;
+  --bin-yellow: #f0bd2c;
+  --bin-blue: #1f66b8;
+  --bin-red: #c3302b;
+}
+
 *,
 *::before,
 *::after {
@@ -614,6 +653,315 @@ button.chip:disabled {
   border-color: var(--cobalt);
   background: var(--cobalt-tint);
   color: var(--cobalt-dark);
+}
+
+/* ---------- Site tools: install + text size and colour panel ---------- */
+
+.site-tools {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background-color 140ms ease;
+}
+
+.tool-btn:hover {
+  background: var(--sand);
+}
+
+.tool-btn[aria-expanded="true"] {
+  border-color: var(--cobalt);
+  background: var(--cobalt);
+  color: #fff;
+}
+
+.tool-btn:focus-visible {
+  border-radius: var(--radius-pill);
+}
+
+.tool-btn svg {
+  flex: none;
+}
+
+.site-tools--compact .tool-btn {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+.display-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  display: grid;
+  gap: 18px;
+  width: min(360px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 16px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 18px 40px #17234033;
+}
+
+.display-panel[hidden] {
+  display: none;
+}
+
+.site-tools--start .display-panel {
+  left: 0;
+}
+
+.site-tools--end .display-panel {
+  right: 0;
+}
+
+.display-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.display-panel__title {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.display-panel__title:focus {
+  outline: none;
+}
+
+.display-panel__title:focus-visible {
+  outline: 3px solid var(--terra);
+}
+
+.display-panel__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+}
+
+.display-panel__close:hover {
+  background: var(--sand);
+}
+
+.display-panel__close:focus-visible {
+  border-radius: 50%;
+}
+
+.display-panel__reset {
+  justify-self: start;
+}
+
+.pref {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pref__legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.pref--install .pref__legend {
+  margin-bottom: 0;
+}
+
+.pref__note {
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+/* Text size: four steps of the same Thai letter, smallest to largest */
+.text-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.text-step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 2px;
+  min-height: 72px;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+
+.text-step + .text-step {
+  border-left: 1.5px solid var(--line-strong);
+}
+
+.text-step input,
+.palette-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Glyph sizes are fixed px on purpose: they show the steps, so they must not grow with the setting. */
+.text-step__glyph {
+  font-weight: 700;
+  line-height: 1;
+}
+
+.text-step[data-size="sm"] .text-step__glyph {
+  font-size: 16px;
+}
+
+.text-step[data-size="md"] .text-step__glyph {
+  font-size: 21px;
+}
+
+.text-step[data-size="lg"] .text-step__glyph {
+  font-size: 27px;
+}
+
+.text-step[data-size="xl"] .text-step__glyph {
+  font-size: 34px;
+}
+
+.text-step__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.text-step:hover {
+  background: var(--cream);
+}
+
+.text-step:has(input:checked) {
+  background: var(--cobalt);
+  color: #fff;
+}
+
+.text-step:has(input:focus-visible) {
+  outline: 3px solid var(--terra);
+  outline-offset: -3px;
+  border-radius: 0;
+}
+
+/* Colour palettes */
+.palette-list {
+  display: grid;
+  gap: 8px;
+}
+
+.palette-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.palette-option:hover {
+  border-color: var(--ink);
+}
+
+.palette-option:has(input:checked) {
+  border: 2.5px solid var(--cobalt);
+  padding: 7px 11px;
+  background: var(--cobalt-tint);
+}
+
+.palette-option:has(input:focus-visible) {
+  outline: 3px solid var(--terra);
+  outline-offset: 2px;
+}
+
+.palette-option__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.palette-option__label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.palette-option__hint {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.palette-option__swatches {
+  display: flex;
+}
+
+.swatch {
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+
+.swatch + .swatch {
+  margin-left: -4px;
+}
+
+.swatch--green {
+  background: var(--bin-green);
+}
+
+.swatch--yellow {
+  background: var(--bin-yellow);
+}
+
+.swatch--blue {
+  background: var(--bin-blue);
+}
+
+.swatch--red {
+  background: var(--bin-red);
 }
 
 @media (prefers-reduced-motion: reduce) {

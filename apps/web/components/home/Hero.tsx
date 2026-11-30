@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { RefObject } from "react";
 import { MapPreviewCard } from "@/components/map/MapPreviewCard";
 import { PhotoActions } from "@/components/waste/PhotoActions";
+import { SiteTools } from "@/components/ui/SiteTools";
 
 interface HeroProps {
   onPhoto: (file: File) => void;
@@ -19,10 +20,13 @@ export function Hero({ onPhoto, mapHref, exploreHref, mapCenter, cameraInputRef,
     <header className="hero">
       <div className="hero__inner">
         <div className="hero__top">
-          <Link href="/" className="brand" aria-label="ถูกที่ถูกทาง หน้าแรก">
-            <span className="brand__mark" aria-hidden="true" />
-            <span className="brand__name">ถูกที่ถูกทาง</span>
-          </Link>
+          <div className="hero__start">
+            <Link href="/" className="brand" aria-label="ถูกที่ถูกทาง หน้าแรก">
+              <span className="brand__mark" aria-hidden="true" />
+              <span className="brand__name">ถูกที่ถูกทาง</span>
+            </Link>
+            <SiteTools />
+          </div>
           <div className="hero__map">
             <span className="hero__ring hero__ring--cobalt" aria-hidden="true" />
             <span className="hero__ring hero__ring--terra" aria-hidden="true" />

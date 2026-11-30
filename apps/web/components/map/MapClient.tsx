@@ -39,6 +39,7 @@ import * as session from "@/lib/session";
 import type { Area, DropoffsResponse, Item, Job, Office, Plan, Site } from "@/lib/types";
 import { BangkokMap, type MapStatus } from "./BangkokMap";
 import { MapPointCard } from "./MapPointCard";
+import { SiteTools } from "@/components/ui/SiteTools";
 import "@/styles/mappage.css";
 
 type Mode = { kind: "loading" } | { kind: "explore" } | { kind: "item"; analysisId: string; itemId: string };
@@ -564,10 +565,13 @@ export function MapClient() {
           <Icon name="arrow-left" />
           <span>{mode.kind === "item" ? "กลับไปผลวิเคราะห์" : "กลับหน้าแรก"}</span>
         </button>
-        <Link href="/" className="brand brand--small" aria-label="ถูกที่ถูกทาง หน้าแรก">
-          <span className="brand__mark" aria-hidden="true" />
-          <span className="brand__name">ถูกที่ถูกทาง</span>
-        </Link>
+        <div className="mappage__bar-end">
+          <Link href="/" className="brand brand--small" aria-label="ถูกที่ถูกทาง หน้าแรก">
+            <span className="brand__mark" aria-hidden="true" />
+            <span className="brand__name">ถูกที่ถูกทาง</span>
+          </Link>
+          <SiteTools compact align="end" />
+        </div>
       </div>
 
       <section className="mappage__intro" aria-labelledby="map-title">

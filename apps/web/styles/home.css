@@ -8,7 +8,9 @@
 
 .hero {
   position: relative;
-  overflow: clip;
+  /* Clip the rings sideways only, so the display panel can hang below the hero. */
+  overflow-x: clip;
+  overflow-y: visible;
   padding: 18px var(--gutter) 46px;
 }
 
@@ -24,6 +26,15 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 116px;
+}
+
+.hero__start {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
 }
 
 .hero__map {

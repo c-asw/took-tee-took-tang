@@ -16,7 +16,7 @@ def test_reference_endpoints(client):
     assert {a["area_id"] for a in areas} == {"bkk-bang-khae", "bkk-nong-khaem", "bkk-bang-na", "bkk-prawet",
                                             "bkk-bang-khen"}
     codes = [w["waste_type_code"] for w in client.get("/v1/waste-types").json()["items"]]
-    assert "battery_other_unknown" in codes and len(codes) == 13
+    assert "battery_other_unknown" in codes and len(codes) == 14
     offices = client.get("/v1/directory").json()["points"]
     assert len(offices) == 50 and all(o["type"] == "district_office" and o["source_url"] for o in offices)
     sites = client.get("/v1/material-sites").json()["points"]

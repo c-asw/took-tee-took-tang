@@ -64,7 +64,9 @@ BATTERY_CROP_SCHEMA = {
 
 DETECT_USER = (
     "Analyse this upright photograph. List every distinct visible discarded item in `items` and up to 4 "
-    "context objects in `scene_objects`. Boxes are integer [left,top,right,bottom] on the 0..1000 grid. JSON only."
+    "context objects in `scene_objects`. Boxes are integer [left,top,right,bottom] on the 0..1000 grid. "
+    "A syringe (graduated barrel with plunger), hypodermic needle, lancet or pen needle, capped or not, used or "
+    "unused, is medical_sharps: one item per syringe, never plastic_bottle or a battery. JSON only."
 )
 PLATE_USER = (
     "Second view: inspect every plate and bowl in the actual pixels. Return visible=edible_remains or empty_dishes. "

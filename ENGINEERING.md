@@ -121,3 +121,38 @@
 - ยังไม่ได้ทดสอบ POST รูปผ่านเว็บ (`/api/v1/analyses` ผ่าน Next proxy) เพราะ branch FE ยังไม่มี ต้องทำหลังรวม branch
 - job เก็บในหน่วยความจำ (สูงสุด 500 งาน) รีสตาร์ต API แล้วงานเดิมหาย
 - ถังแดง (`red`) มีใน enum แต่กฎตอนนี้ส่งขยะอันตรายไปจุดรับ (`kind=dropoff`) ไม่ส่งลงถัง
+
+## การทดลอง `medical_sharps` (branch `exp/medical-sharps`, ยังไม่ merge) · 30 พ.ย. 2569 12:00 น.
+เพิ่มชนิด `medical_sharps` ("เข็มฉีดยาและของมีคมทางการแพทย์") เพื่อดูว่าโมเดลแยกเข็มฉีดยาได้ไหม และกระทบชนิดเดิมหรือไม่
+
+### สิ่งที่แก้
+- `contracts/openapi.yaml` เพิ่ม `medical_sharps` ใน `WasteCode` (ต้องให้ Lead อนุมัติก่อน merge และ FE ต้องรู้จักชนิดนี้)
+- `references/waste-types.json` และ `services/api/reference/waste-types.json` เพิ่มชื่อไทย
+- กฎ: `kind: "dropoff"`, `bin_code: null`, ไม่มีคำถาม, `note_th` บอกวิธีเก็บ (ห้ามทิ้งถังทั่วไป/รีไซเคิล ห้ามสวมปลอกคืน ใส่ขวดแข็งปิดฝา เขียน "ขยะติดเชื้อ" ถามโรงพยาบาล คลินิก หรือศูนย์บริการสาธารณสุข) ทะเบียนยังไม่มีจุดรับขยะติดเชื้อที่มีแหล่งอ้างอิง ชิ้นนี้จึงอยู่ใน `plan.unmatched` เสมอ และ `/v1/dropoffs` คืนว่าง
+- `vision.py` เพิ่มประโยคใน DETECT_USER ให้โมเดลรู้ว่า syringe, hypodermic needle, lancet, pen needle คือ `medical_sharps` ไม่ใช่ขวดหรือถ่าน (ไม่แก้ `prompts/vision-system.txt`)
+- pytest 39 ข้อผ่าน (เพิ่ม `tests/test_sharps.py` 4 ข้อ)
+
+### ผลรูปจริง (โมเดลเดียวกัน, เขตบางนา)
+รูปทดสอบจาก Wikimedia Commons ไม่ได้ใส่ใน repo
+| รูป | ในภาพ | ก่อนแก้ (main) | enum อย่างเดียว | enum + ประโยคใน DETECT_USER |
+|---|---|---|---|---|
+| S01 กราจ | เข็มอินซูลิน 1 | ไม่มีขยะ | ไม่มีขยะ | medical_sharps 1 ✓ |
+| S02 สายน้ำเกลือ+เข็ม | ชุดสายและเข็ม | ไม่มีขยะ | ไม่มีขยะ | ไม่มีขยะ ✗ |
+| S03 ลิ้นชัก | เข็ม 2 + ของเล่น | ไม่มีขยะ | ไม่มีขยะ | medical_sharps 2 ✓ แต่ของเล่น 2 ชิ้นเป็น food_waste ✗ |
+| S04 บนตู้ | เข็ม 1 | ไม่มีขยะ | ไม่มีขยะ | ไม่มีขยะ ✗ |
+| S05 พื้นขาว | เข็ม 1 | ไม่มีขยะ | ไม่มีขยะ | medical_sharps 1 ✓ |
+| S06 พื้นขาว | เข็ม 4 | ไม่มีขยะ | ไม่มีขยะ | medical_sharps 4 ✓ |
+| S07 ถนน | เข็ม 1 + ก้นบุหรี่/ฝา | battery_unknown 4 ✗ | เหมือนก่อนแก้ | medical_sharps 1 ✓ + battery_unknown 3 (ก้นบุหรี่ เดิมก็ผิด) |
+| S08 เข็มปากกาอินซูลินในซอง | เข็ม 1 | plastic_bottle → ถังเหลือง ✗ | plastic_bottle ✗ | ไม่มีขยะ (ไม่ผิดอันตรายแล้ว แต่ยังพลาด) |
+| C01, C02 ปากกา | ไม่ใช่เข็ม | ไม่มีขยะ | ไม่มีขยะ | ไม่มีขยะ ✓ ไม่เรียกปากกาเป็นเข็ม |
+| C03 หลอดดูด | ไม่ใช่เข็ม | ไม่มีขยะ | ไม่มีขยะ | ไม่มีขยะ ✓ |
+| C04, C05 ขวดพลาสติก | ขวด | plastic_bottle | plastic_bottle | plastic_bottle ✓ |
+
+สรุป: เพิ่มแค่ enum ไม่พอ โมเดลไม่เลือกเอง ต้องมีประโยคใน DETECT_USER เจอเข็ม 9 จาก 12 ชิ้นใน 6 จาก 8 รูป ไม่มีของที่ไม่ใช่เข็มถูกเรียกเป็นเข็ม แต่รูป S03 มีเศษอาหารปลอม 2 ชิ้นที่ก่อนแก้ไม่มี
+
+### ผลกระทบกับรูปซ้อมเดิม
+T02, T12, T13, W09, W14, banana, swollen-battery ได้ชนิดและจำนวนเหมือน main ทุกรูป กรอบต่างกันไม่เกิน 0.001 เวลาไม่เปรียบเทียบกันได้ เพราะช่วงทดสอบมี FE ใช้ Ollama ตัวเดียวกันอยู่
+
+### ที่มาของรูปทดสอบ (Wikimedia Commons)
+- S01, S03, S04: Biscuitroot, CC BY-SA 4.0 · S02: U.S. FDA, public domain · S05: Nadina Wiórkiewicz, CC BY-SA 3.0 · S06: Intropin, CC BY-SA 3.0 · S07: GoToVan, CC BY 2.0 · S08: Marius Vassnes, CC BY-SA 4.0
+- C01: Augustus Binu, CC BY-SA 3.0 · C02: Kevin Brown, CC BY-SA 4.0 · C03 "Plastic straws (42397305105).jpg" CC BY 2.0 · C04 "Littered plastic bottle.jpg" CC BY-SA 4.0 · C05 "Plastic Bottle Litter in Bora Bora.jpg" CC0

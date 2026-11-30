@@ -21,6 +21,7 @@ WASTE_CODES: tuple[str, ...] = (
     "battery_lithium",
     "mobile_phone",
     "light_bulb",
+    "medical_sharps",
 )
 # battery_other_unknown is a user answer only; the model never proposes it.
 MODEL_WASTE_CODES: tuple[str, ...] = tuple(c for c in WASTE_CODES if c != "battery_other_unknown")

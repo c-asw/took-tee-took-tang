@@ -1,0 +1,10 @@
+# Build context is the repo root (compose.yaml). Send only what the API image needs.
+*
+!services/api/
+!prompts/vision-system.txt
+!prompts/vision-checks.txt
+services/api/.venv
+services/api/tests
+services/api/**/__pycache__
+services/api/.pytest_cache
+**/.DS_Store

@@ -341,6 +341,24 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
     [clearJob, state.phase],
   );
 
+  // Drop the photo and its results so the person can start a new piece; the district stays.
+  const clearPhoto = useCallback(() => {
+    clearJob();
+    setPhoto((previous) => {
+      if (previous) URL.revokeObjectURL(previous.url);
+      return null;
+    });
+    setPhotoError(null);
+    setPhotoNote(null);
+    setFocusRequest(null);
+    requestAnimationFrame(() => {
+      const step = document.getElementById("scan-step-photo");
+      step?.scrollIntoView({ block: "start", behavior: smooth() });
+      // The clear button is gone now; keep keyboard focus on the drop zone that replaced it.
+      step?.querySelector<HTMLElement>(".dropzone")?.focus({ preventScroll: true });
+    });
+  }, [clearJob]);
+
   const onPhotoFile = useCallback((file: File) => void acceptPhoto(file, file.name || "photo.jpg"), [acceptPhoto]);
 
   const onSample = useCallback(
@@ -625,6 +643,7 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
           onBrowse={() => browseInputRef.current?.click()}
           onCamera={() => cameraInputRef.current?.click()}
           onDropFile={onPhotoFile}
+          onClearPhoto={clearPhoto}
           samples={samples}
           onSample={(sample) => void onSample(sample)}
           analysis={state}

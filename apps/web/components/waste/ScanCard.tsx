@@ -27,6 +27,8 @@ interface ScanCardProps {
   onBrowse: () => void;
   onCamera: () => void;
   onDropFile: (file: File) => void;
+  /** Removes the photo and its results so a new piece can be scanned. */
+  onClearPhoto: () => void;
   samples: Sample[];
   onSample: (sample: Sample) => void;
   analysis: AnalysisState;
@@ -62,6 +64,7 @@ export function ScanCard(props: ScanCardProps) {
     onBrowse,
     onCamera,
     onDropFile,
+    onClearPhoto,
     samples,
     onSample,
     analysis,
@@ -156,6 +159,15 @@ export function ScanCard(props: ScanCardProps) {
                   </ActionButton>
                   <ActionButton variant="quiet" icon={<Icon name="image" />} onClick={onBrowse} disabled={busy}>
                     เลือกรูปอื่น
+                  </ActionButton>
+                  <ActionButton
+                    variant="quiet"
+                    icon={<Icon name="close" />}
+                    onClick={onClearPhoto}
+                    disabled={busy}
+                    data-testid="clear-photo"
+                  >
+                    ล้างรูปและเริ่มใหม่
                   </ActionButton>
                 </div>
               </div>

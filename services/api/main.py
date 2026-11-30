@@ -11,16 +11,26 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # import siblings from /app or any checkout depth
 
-from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 
 from config import load_settings  # noqa: E402
 from imaging import ImageRejected, PreparedImage, prepare  # noqa: E402
 from jobs import Job, JobStore, item_view, job_view  # noqa: E402
 from ollama_client import ModelError, OllamaClient  # noqa: E402
-from registry import WASTE_CODES, load_registry  # noqa: E402
-from rules import CONDITION_CHOICES, requires_condition  # noqa: E402
-from schemas import ItemPatch, SetType  # noqa: E402
+from registry import CONDITIONS, WASTE_CODES, load_registry, normalize_text  # noqa: E402
+from rules import (  # noqa: E402
+    CONDITION_CHOICES,
+    CONDITION_LABELS,
+    demo_point_view,
+    eligible_demo_points,
+    eligible_sites,
+    guidance_for,
+    phone_battery_options,
+    requires_condition,
+    site_point_view,
+)
+from schemas import ItemPatch, SetType, WasteCode  # noqa: E402
 from vision import VisionPipeline, load_prompts  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -215,3 +225,77 @@ async def patch_item(analysis_id: str, item_id: str, body: ItemPatch = Body(...)
         item["condition"] = body.condition
         item["edited"] = True
     return item_view(registry, job, item)
+
+
+# ---------- drop-off search ----------
+
+def _name_filter(points: list[dict[str, Any]], name: str | None) -> list[dict[str, Any]]:
+    if not name or not name.strip():
+        return points
+    needle = normalize_text(name)
+    return [p for p in points if needle in normalize_text(p["name_th"])]
+
+
+@app.get("/v1/dropoffs")
+async def dropoffs(
+    area_id: str = Query(...),
+    analysis_id: str | None = Query(None),
+    item_id: str | None = Query(None),
+    waste_type_code: WasteCode | None = Query(None),
+    condition: str | None = Query(None),
+    name: str | None = Query(None),
+    phone_battery_confirmed: bool = Query(False),
+) -> dict[str, Any]:
+    if area_id not in registry.area_by_id:
+        raise HTTPException(status_code=422, detail=f"ไม่รู้จักพื้นที่ area_id={area_id}")
+    if condition is not None and condition not in CONDITIONS:
+        raise HTTPException(status_code=422, detail=f"ไม่รู้จักสภาพ condition={condition}")
+    code, cond, area = waste_type_code, condition, area_id
+    if analysis_id is not None or item_id is not None:
+        if not (analysis_id and item_id):
+            raise HTTPException(status_code=422, detail="ต้องระบุ analysis_id และ item_id คู่กัน")
+        job = require_job(analysis_id)
+        item = require_item(job, item_id)
+        # The item's confirmed type/condition and the job's area are authoritative (area is locked to the job).
+        code, cond, area = item["waste_type_code"], item["condition"], job.area_id
+
+    response: dict[str, Any] = {"items": [], "phone_battery_options": [], "area_id": area,
+                                "waste_type_code": code, "condition": cond}
+    if code is None:
+        # Browse / name search: every registry point in the area, demo and published kept distinguishable.
+        points = [demo_point_view(registry, p, None, None) for p in registry.demo_in_area(area)]
+        points += [site_point_view(s, []) for s in registry.sites_in_area(area)]
+        response["items"] = _name_filter(points, name)
+        response["empty"] = not response["items"]
+        return response
+
+    if code == "battery_unknown":
+        raise HTTPException(status_code=422, detail="ต้องยืนยันชนิดถ่านก่อนค้นจุดรับ")
+    if requires_condition(code):
+        if cond is None:
+            raise HTTPException(status_code=422, detail="ต้องยืนยันสภาพของชิ้นนี้ก่อนค้นจุดรับ")
+        if cond not in CONDITION_CHOICES[code]:
+            raise HTTPException(status_code=422, detail=f"สภาพ {cond} ใช้กับ {code} ไม่ได้")
+    else:
+        cond = None
+        response["condition"] = None
+
+    guidance = guidance_for(code, cond)
+    response["guidance_kind"] = guidance["kind"]
+    if guidance["kind"] == "no_guidance":
+        response["empty"] = True
+        response["note_th"] = guidance["note_th"]
+        return response
+    points = []
+    if guidance["kind"] == "dropoff":
+        points = [demo_point_view(registry, p, code, cond) for p in eligible_demo_points(registry, area, code, cond)]
+    points += [site_point_view(s, m) for s, m in eligible_sites(registry, area, code)]
+    response["items"] = _name_filter(points, name)
+    response["phone_battery_options"] = phone_battery_options(
+        registry, area, code, cond, phone_battery_confirmed, name)
+    response["empty"] = not response["items"] and not response["phone_battery_options"]
+    if response["empty"]:
+        area_th = registry.area_by_id[area]["district_th"]
+        cond_th = f" สภาพ{CONDITION_LABELS[cond]}" if cond else ""
+        response["note_th"] = f"ยังไม่มีจุดที่รับ{registry.waste_names[code]}{cond_th} ใน{area_th}"
+    return response

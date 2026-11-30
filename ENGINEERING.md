@@ -25,18 +25,71 @@
 - เครื่อง FE: `curl http://100.78.231.74:8000/health/ready` ต้องได้ `model_available:true` แล้ว `BE_ORIGIN=http://100.78.231.74:8000 npm run dev -- --hostname 0.0.0.0 --port 3000`
 - proxy ฝั่ง FE แปลง `/api/v1/...` → `/v1/...` และ `/api/health/ready` → `/health/ready` คง query, multipart และ status
 
-### การตัดสินใจที่ FE ควรรู้
-- `status_url` เป็น `/v1/analyses/{id}` เสมอ (browser เติม `/api` เอง)
-- condition จากโมเดลถูกทิ้งเสมอ item เริ่มที่ `condition: null` ชนิดที่ต้องถามสภาพ: `plastic_bag` (clean_dry/soiled), `battery_alkaline` (normal/broken), `battery_rechargeable`, `battery_lithium`, `mobile_phone` (normal/swollen/broken), `light_bulb` (normal/broken)
-- `battery_unknown` ถาม `key=chemistry` ทางเลือกเป็น waste code รวม `battery_other_unknown` ตอบด้วย `PATCH set_type` แล้วคำถามจบ ได้ `guidance.kind=no_guidance` (`bin_code=null`, ไม่มีจุดรับ ไม่มี AIS) และ `model_waste_type_code` ยังเก็บชนิดเดิมจากโมเดล
-- `PATCH set_type` เปลี่ยนชนิดแล้ว reset condition เป็น null, `set_condition` ที่ไม่เข้ากับชนิดได้ 422
-- `GET /v1/dropoffs` ด้วย `analysis_id+item_id` ใช้เขตของ job (ล็อกเขต ตอบ `area_id` ที่ใช้จริงกลับมา) และชนิด/สภาพของ item ถ้ายังไม่ยืนยันสภาพหรือเคมีจะได้ 422 ทั้งแบบ item และ direct GET
-- จุดสาธิต `is_demo: true`, `directions_label_th: "ดูเส้นทางสาธิต"`, `source_url: null` จุดตามทะเบียน Greener Bangkok `is_demo: false` มี `project`, `materials_th`, `matched_materials_th`, `source_url` ขวดต้องมี "พลาสติก" กระป๋องต้องมี "โลหะ"
-- `phone_battery_options` (AIS) ออกเฉพาะ `phone_battery_confirmed=true` + `battery_lithium` + เขตบางแค + สภาพ normal/swollen (+ ชื่อตรงถ้าส่ง `name`)
-- `GET /v1/dropoffs?area_id=..&name=..` ค้นชื่อไทยในเขต (จุดสาธิต + ทะเบียน) ไม่มีผลได้ `items: []`, `empty: true`
-- plan: `bins` (มี `label_th`), `stops` รวมชิ้นที่ไปจุดเดียวกัน, `needs_answer`, `unmatched` (+ `unmatched_details` ระบุชนิด สภาพ เขต), `recycling_options` (Greener Bangkok เขตเดียวกัน)
-- manual item: `item_id = user-<uuid>`, `origin: "user"`, `origin_label_th: "ผู้ใช้เพิ่ม"`, PUT ซ้ำด้วย UUID เดิมคืนชิ้นเดิมและไม่ล้างสภาพที่ยืนยันแล้ว job มี `model_items`/`user_items` แยกกัน
-- field เสริมนอกสัญญา (FE ไม่ต้องใช้ก็ได้): `number`, `name_th`, `condition_label_th`, `guidance.label_th`, `guidance.note_th`, `image.{width,height}` (หลัง EXIF), `elapsed_ms`
+### สำหรับ FE: พฤติกรรมและ field นอก contract
+`contracts/openapi.yaml` ยังเป็นสัญญาหลัก API ไม่ได้เปลี่ยน field หรือ enum ที่มีอยู่ แต่ใส่ field เพิ่มใน response และมีพฤติกรรมที่สัญญาไม่ได้เขียนไว้ตามด้านล่าง ตัวอย่าง JSON ทุกตัวในหัวข้อนี้ดึงจาก API จริงเมื่อ 30 พ.ย. 2569
+
+#### พฤติกรรมที่ต้องทำตาม
+1. `POST /v1/analyses` คืน `status_url` เป็น `/v1/analyses/{id}` เสมอ browser เติม `/api` เองครั้งเดียว
+2. ภาพที่ไม่มีขยะได้ `status: completed` + `items: []` ส่วนงานล้มได้ `status: failed` + `error {message, retryable, detail}` จะลองใหม่ต้อง POST งานใหม่ ค่า `detail` ที่เป็นไปได้คือ `ollama_unreachable`, `model_timeout`, `model_invalid_output`, `model_not_found`, `analysis_timeout`, `internal_error:*`
+3. job เก็บในหน่วยความจำ ถ้า BE รีสตาร์ต การ poll งานเดิมจะได้ 404 FE ควรบอกผู้ใช้ให้อัปโหลดใหม่
+4. `bbox` เป็น `[left, top, right, bottom]` แบบ normalized ของภาพหลังหมุนตาม EXIF ตอนครอปบน canvas ให้ใช้ `createImageBitmap(file, {imageOrientation: 'from-image'})` ขนาดภาพหลังหมุนอยู่ใน `job.image.width` / `job.image.height`
+5. ทุกชิ้นเริ่มที่ `condition: null` เสมอ ค่าสภาพที่โมเดลเสนอถูกทิ้ง ตัวเลือกให้ใช้จาก `question.choices` ของชิ้นนั้นเท่านั้น ส่งค่าอื่นได้ 422
+6. วิธีตอบคำถามขึ้นกับ `question.key`
+   - `key: "chemistry"` (ชิ้น `battery_unknown`) ค่า `value` ของแต่ละตัวเลือกเป็น waste code ให้ส่ง `PATCH {"action":"set_type","waste_type_code":"<value>"}`
+   - `key: "condition"` ให้ส่ง `PATCH {"action":"set_condition","condition":"<value>"}`
+7. `set_type` ล้าง `condition` กลับเป็น `null` ชนิดใหม่อาจมีคำถามต่อ เช่น เลือกถ่านอัลคาไลน์แล้วจะถามสภาพ ให้ render ใหม่จาก item ที่ PATCH คืนมาทุกครั้ง
+8. ตอบ chemistry ด้วย `battery_other_unknown` แล้วจะได้ `guidance.kind: "no_guidance"` (`bin_code: null`, `question: null`) ห้ามแสดงถัง จุดรับ หรือ AIS ให้แสดง `guidance.note_th` แทน ชนิดที่โมเดลเสนอยังอ่านได้จาก `model_waste_type_code` และผู้ใช้แก้กลับเป็นชนิดอื่นภายหลังได้
+9. ชนิดที่ต้องถามสภาพ: `plastic_bag` (clean_dry/soiled), `battery_alkaline` (normal/broken), `battery_rechargeable`, `battery_lithium`, `mobile_phone` (normal/swollen/broken), `light_bulb` (normal/broken) ถุงเปื้อนลงถังน้ำเงิน ถุงสะอาดได้ `kind: "dropoff"`
+10. ไม่มีชิ้นไหนได้ `bin_code: "red"` ขยะอันตรายทุกชนิดได้ `kind: "dropoff"` หลังยืนยันสภาพ
+11. ซ่อนปุ่มค้นจุดรับเมื่อ `guidance.kind` เป็น `needs_answer` หรือ `no_guidance` เพราะ `GET /v1/dropoffs` จะได้ 422 ถ้ายังไม่ยืนยันสภาพ หรือชนิดยังเป็น `battery_unknown` ทั้งแบบระบุ item และ direct GET ส่วนขวดและกระป๋อง (`kind: "bin"`) ค้นจุดรับได้ จะได้จุดตามทะเบียน Greener Bangkok
+12. ค้นจุดรับแบบระบุ item (`analysis_id` + `item_id` ต้องส่งคู่กัน) ใช้เขตของ job และชนิด/สภาพของ item ไม่สนค่า `area_id` ที่ส่งมา เขตที่ใช้จริงอยู่ใน `area_id` ของ response
+13. `phone_battery_options` (AIS) ว่างจนกว่าจะส่ง `phone_battery_confirmed=true` FE ต้องถามผู้ใช้ว่า "เป็นแบตโทรศัพท์ใช่ไหม" สำหรับ `battery_lithium` ตอนนี้มีผลเฉพาะเขตบางแค สภาพ normal หรือ swollen
+14. ค้นชื่อหรือเปิดดูรายการโดยไม่มีรูป: `GET /v1/dropoffs?area_id=..&name=..` โดยไม่ส่ง `waste_type_code` จะคืนทุกจุดในเขต ทั้งจุดสาธิตและจุดตามทะเบียน กรองตามชื่อ ถ้าไม่ส่ง `name` ได้ทุกจุดในเขต ไม่มีผลได้ `items: []` + `empty: true`
+15. ชิ้นที่ผู้ใช้เพิ่มมี `item_id: "user-<uuid>"` และ `origin: "user"` PUT ซ้ำด้วย UUID เดิมคืนชิ้นเดิม ไม่สร้างซ้ำ และไม่ล้างสภาพที่ยืนยันแล้ว ถ้างานยังไม่ `completed` ได้ 409
+
+#### field นอก contract ที่ FE ต้องใช้
+| field | อยู่ที่ | ใช้ทำอะไร |
+|---|---|---|
+| `source_url`, `source_th` | จุดใน `/v1/dropoffs` `items[]` | ทำ `source-link` จุดสาธิตมี `source_url: null` ให้แสดง `source_th` แทน |
+| `project`, `materials_th`, `matched_materials_th` | จุด Greener ใน `/v1/dropoffs` | แสดงชื่อโครงการและหมวดวัสดุที่เข้าเงื่อนไข |
+| `directions_label_th` | จุดใน `/v1/dropoffs` | `"ดูเส้นทางสาธิต"` สำหรับจุดสาธิต, `"เส้นทาง"` สำหรับจุดตามทะเบียน |
+| `lat`, `lng`, `is_demo`, `source_th`, `directions_label_th` | `plan.stops[]` | เปิด Google Maps และติดป้ายสาธิต (contract ของ stop มีแค่ `point_id`, `name_th`, `item_ids`) |
+| `is_demo`, `materials_th`, `matched_materials_th`, `source_th` | `plan.recycling_options[]` | แสดงหมวดที่เข้าเงื่อนไขและป้ายเผยแพร่ตามทะเบียน |
+| `guidance.note_th` | item | ข้อความกรณี `no_guidance` และคำเตือนแบตบวม |
+| `note_th`, `empty` | `/v1/dropoffs` | ข้อความไทยเมื่อไม่มีจุดรับ |
+| `origin_label_th` | item | ป้าย `"ผู้ใช้เพิ่ม"` / `"AI ตรวจพบ"` |
+
+#### field นอก contract ที่ใช้หรือไม่ใช้ก็ได้
+- item: `number` (ลำดับเริ่ม 1), `name_th`, `condition_label_th`, `guidance.label_th`, `model_waste_type_code`, `edited`
+- job: `image {width, height, format, exif_orientation}`, `elapsed_ms`, `created_at`, `model_items`, `user_items`, `empty`
+- `/v1/dropoffs`: `area_id`, `waste_type_code`, `condition`, `guidance_kind`; จุดสาธิตมี `district_th` ("เขตบางนา"), `rule_area_th`, `accepts`, `matched_waste_type_code`, `matched_condition`; จุด Greener มี `district_th` แบบไม่มีคำว่าเขต ("บางนา")
+- AIS ใน `phone_battery_options[]`: `operator_pin_url`, `reviewed_on`, `source_th`
+- plan: `bins[].label_th`, `area_id`, `unmatched_details[] {item_id, waste_type_code, condition, area_id, reason_th}`
+- `/v1/areas`: `demo_origin` (จุดตั้งต้น BITEC พร้อม lat/lng)
+- `/v1/directory` และ `/v1/material-sites`: แต่ละจุดมี `area_id` (เป็น null ถ้าเขตนั้นไม่อยู่ใน 5 เขตสาธิต), `is_demo: false`, `retrieved`; สำนักงานเขตมี `note_th` ว่าไม่ได้ยืนยันรับแบตบวม
+
+#### ตัวอย่างจริง
+จุดสาธิต (`/v1/dropoffs?area_id=bkk-bang-na&waste_type_code=battery_lithium&condition=swollen`):
+```json
+{"point_id": "dp-demo-bang-na-special", "name_th": "จุดสาธิตรับขยะอันตรายเฉพาะทาง · บางนา", "area_id": "bkk-bang-na",
+ "lat": 13.6692, "lng": 100.6062, "is_demo": true, "pin_type": "hazardous", "source_url": null,
+ "source_th": "จุดสาธิต (ข้อมูลจำลองสำหรับเดโม ไม่ใช่จุดรับจริง)", "directions_label_th": "ดูเส้นทางสาธิต",
+ "district_th": "เขตบางนา", "rule_area_th": "กฎสาธิตมีผลเฉพาะเขตบางนา",
+ "matched_waste_type_code": "battery_lithium", "matched_condition": "swollen"}
+```
+จุดตามทะเบียน (`/v1/dropoffs?area_id=bkk-bang-na&waste_type_code=plastic_bottle`):
+```json
+{"point_id": "gb-36e628aaf3d9", "name_th": "S&P เซ็นทรัล บางนา", "area_id": "bkk-bang-na", "lat": 13.670599, "lng": 100.634447,
+ "is_demo": false, "pin_type": "recycling", "project": "วน", "materials_th": ["พลาสติก"], "matched_materials_th": ["พลาสติก"],
+ "district_th": "บางนา", "source_url": "https://greener.bangkok.go.th/bkkzerowaste/dropoff/",
+ "source_th": "เผยแพร่ตามทะเบียน Greener Bangkok (สแนปชอต 2026-11-29)", "directions_label_th": "เส้นทาง"}
+```
+ไม่มีจุด (`/v1/dropoffs?area_id=bkk-nong-khaem&waste_type_code=battery_lithium&condition=swollen`):
+```json
+{"items": [], "phone_battery_options": [], "area_id": "bkk-nong-khaem", "waste_type_code": "battery_lithium",
+ "condition": "swollen", "guidance_kind": "dropoff", "empty": true,
+ "note_th": "ยังไม่มีจุดที่รับแบตเตอรี่ลิเธียม สภาพบวม ในเขตหนองแขม"}
+```
 
 ### ผลทดสอบรูปจริง (Mac + Ollama บน host, API ใน compose container, model อุ่นแล้ว)
 | รูป | ผลที่ได้ | เวลา server | สังเกต |
@@ -58,6 +111,7 @@
 - Image: `/prompts/vision-system.txt`, `/prompts/vision-checks.txt`, `PROMPT_DIR=/prompts`, `import main` ผ่านทั้งจาก `/app` และ `/`; checkout ที่ลึกกี่ระดับก็หา `prompts/` เจอ
 
 ### ยังค้าง / ข้อจำกัด
+- field ในตาราง "field นอก contract ที่ FE ต้องใช้" ควรให้ Lead เพิ่มลง `contracts/openapi.yaml` เพื่อให้ contract test จับได้ถ้าเปลี่ยน
 - ยังไม่ได้ทดสอบ POST รูปผ่านเว็บ (`/api/v1/analyses` ผ่าน Next proxy) เพราะ branch FE ยังไม่มี ต้องทำหลังรวม branch
 - job เก็บในหน่วยความจำ (สูงสุด 500 งาน) รีสตาร์ต API แล้วงานเดิมหาย
 - ถังแดง (`red`) มีใน enum แต่กฎตอนนี้ส่งขยะอันตรายไปจุดรับ (`kind=dropoff`) ไม่ส่งลงถัง

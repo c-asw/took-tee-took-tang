@@ -270,7 +270,8 @@ export function BangkokMap({
     } else {
       const bounds = new maplibregl.LngLatBounds(coords[0], coords[0]);
       coords.forEach((coord) => bounds.extend(coord));
-      map.fitBounds(bounds, { padding: 56, maxZoom: 15, duration });
+      // Extra room on the right for the zoom buttons and at the bottom for the credit line.
+      map.fitBounds(bounds, { padding: { top: 48, left: 40, right: 72, bottom: 64 }, maxZoom: 15, duration });
     }
     // Only re-frame on explicit fitKey changes, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps

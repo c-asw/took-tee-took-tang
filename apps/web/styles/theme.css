@@ -333,6 +333,34 @@ a:hover {
   }
 }
 
+/* ---------- Brand: small cobalt ring + ink wordmark ---------- */
+
+.brand {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--ink);
+}
+
+.brand__mark {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 4.5px solid var(--cobalt);
+  border-radius: 50%;
+}
+
 /* ---------- Text link with arrow ---------- */
 
 .text-link {

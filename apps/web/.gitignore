@@ -4,3 +4,5 @@ next-env.d.ts
 *.tsbuildinfo
 npm-debug.log*
 .env*.local
+# Imported from the separate rehearsal photo set (B-Test-Photos.zip); builds still include them when present.
+public/samples/

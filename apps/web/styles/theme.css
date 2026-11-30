@@ -1,0 +1,545 @@
+/* ถูกที่ถูกทาง — shared theme for every route. Imported once from app/layout.tsx. */
+
+@font-face {
+  font-family: "Noto Sans Thai";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/noto-sans-thai-thai.woff2") format("woff2");
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: "Noto Sans Thai";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/noto-sans-thai-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Demo B tokens (prompts/DESIGN.txt) */
+  --ink: #152237;
+  --cobalt: #1746d1;
+  --cobalt-dark: #0d2d91;
+  --terra: #d85e3f;
+  --cream: #f4eddf;
+  --paper: #fffaf0;
+  --acid: #e8ef63;
+  --line: #b8b1a4;
+  --muted: #667080;
+  --shadow: 0 18px 55px #17234018;
+
+  /* Derived from the tokens above */
+  --terra-dark: #a8432a;
+  --line-strong: #7a7366;
+  --cobalt-tint: #e7edfc;
+  --terra-tint: #fbe8e0;
+  --ink-soft: #3b475c;
+  --sand: #ebe2cf;
+
+  /* Bin colours carry data meaning only (green is never a brand colour) */
+  --bin-green: #2f7d4a;
+  --bin-yellow: #f0bd2c;
+  --bin-blue: #1f66b8;
+  --bin-red: #c3302b;
+
+  --font-sans: "Noto Sans Thai", "Noto Sans Thai UI", "Sukhumvit Set", Thonburi, "Leelawadee UI", Tahoma,
+    system-ui, sans-serif;
+
+  --text-sm: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  --gutter: clamp(16px, 4.6vw, 20px);
+  --radius-card: 22px;
+  --radius-control: 14px;
+  --radius-pill: 999px;
+  --tap: 48px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  color-scheme: light;
+  accent-color: var(--cobalt);
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  caret-color: var(--cobalt);
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--acid);
+  color: var(--ink);
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ol,
+ul,
+dl,
+dd,
+figure,
+fieldset {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+img,
+svg,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: var(--cobalt);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+
+a:hover {
+  color: var(--cobalt-dark);
+}
+
+:focus-visible {
+  outline: 3px solid var(--terra);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--gutter);
+  top: -100px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  top: 12px;
+  color: var(--paper);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  --btn-bg: var(--paper);
+  --btn-fg: var(--ink);
+  --btn-edge: var(--ink);
+  --btn-border: var(--ink);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 18px;
+  border: 2px solid var(--btn-border);
+  border-radius: var(--radius-control);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 var(--btn-edge);
+  transform: translateY(0);
+  transition:
+    transform 120ms var(--ease-out),
+    box-shadow 120ms var(--ease-out),
+    background-color 160ms ease;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.btn:hover {
+  color: var(--btn-fg);
+}
+
+.btn:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--btn-edge);
+}
+
+.btn:focus-visible {
+  outline-offset: 3px;
+  border-radius: var(--radius-control);
+}
+
+.btn svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.btn--primary {
+  --btn-bg: var(--cobalt);
+  --btn-fg: #fff;
+  --btn-edge: var(--cobalt-dark);
+  --btn-border: var(--cobalt);
+}
+
+.btn--primary:hover {
+  --btn-bg: #1440c0;
+}
+
+.btn--secondary {
+  --btn-bg: var(--cream);
+  --btn-fg: var(--ink);
+  --btn-edge: var(--ink);
+  --btn-border: var(--ink);
+}
+
+.btn--secondary:hover {
+  --btn-bg: #efe6d4;
+}
+
+/* Analyze uses terra with ink text: ink on #d85e3f is 4.3:1, used at 18px bold (large text). */
+.btn--analyze {
+  --btn-bg: var(--terra);
+  --btn-fg: var(--ink);
+  --btn-edge: var(--terra-dark);
+  --btn-border: var(--terra);
+  font-size: var(--text-lg);
+}
+
+.btn--analyze:hover {
+  --btn-bg: #dd6a4c;
+}
+
+.btn--quiet {
+  --btn-bg: transparent;
+  --btn-fg: var(--ink);
+  --btn-edge: transparent;
+  --btn-border: var(--line-strong);
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: var(--text-sm);
+  box-shadow: none;
+}
+
+.btn--quiet:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.btn:disabled {
+  --btn-bg: var(--sand);
+  --btn-fg: #5f6675;
+  --btn-edge: #cfc6b4;
+  --btn-border: #cfc6b4;
+}
+
+.btn[aria-busy="true"] {
+  cursor: progress;
+}
+
+.btn__spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Text link with arrow ---------- */
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--cobalt);
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+}
+
+/* ---------- Chips ---------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 2px 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.chip svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+button.chip {
+  min-height: 44px;
+  padding: 6px 16px;
+  font-size: var(--text-md);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+button.chip:hover {
+  border-color: var(--ink);
+}
+
+button.chip[aria-pressed="true"] {
+  border-color: var(--cobalt);
+  background: var(--cobalt);
+  color: #fff;
+}
+
+button.chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.chip--ink {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.chip--cobalt {
+  border-color: var(--cobalt);
+  background: var(--cobalt-tint);
+  color: var(--cobalt-dark);
+}
+
+.chip--terra {
+  border-color: var(--terra);
+  background: var(--terra-tint);
+  color: #7d2c18;
+}
+
+.chip--acid {
+  border-color: var(--ink);
+  background: var(--acid);
+  color: var(--ink);
+}
+
+.chip--demo {
+  border: 1.5px dashed var(--ink);
+  background: var(--acid);
+  color: var(--ink);
+}
+
+/* ---------- Select ---------- */
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field__label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.field__hint {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.select {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 10px 44px 10px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23152237' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  appearance: none;
+  cursor: pointer;
+}
+
+.select:hover {
+  border-color: var(--ink);
+}
+
+.select:focus-visible {
+  border-radius: var(--radius-control);
+}
+
+.select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 10px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+
+.input::placeholder {
+  color: #6b7383;
+}
+
+.input:hover {
+  border-color: var(--ink);
+}
+
+/* ---------- Status region ---------- */
+
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  font-size: var(--text-md);
+  line-height: 1.55;
+}
+
+.status svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+}
+
+.status--error {
+  border-color: var(--terra);
+  background: var(--terra-tint);
+  color: #6b2414;
+}
+
+.status--info {
+  border-color: var(--cobalt);
+  background: var(--cobalt-tint);
+  color: var(--cobalt-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -11,14 +11,16 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # import siblings from /app or any checkout depth
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
+from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 
 from config import load_settings  # noqa: E402
 from imaging import ImageRejected, PreparedImage, prepare  # noqa: E402
-from jobs import Job, JobStore, job_view  # noqa: E402
+from jobs import Job, JobStore, item_view, job_view  # noqa: E402
 from ollama_client import ModelError, OllamaClient  # noqa: E402
 from registry import WASTE_CODES, load_registry  # noqa: E402
+from rules import CONDITION_CHOICES, requires_condition  # noqa: E402
+from schemas import ItemPatch, SetType  # noqa: E402
 from vision import VisionPipeline, load_prompts  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -185,3 +187,31 @@ async def create_analysis(image: UploadFile = File(...), area_id: str = Form(...
 @app.get("/v1/analyses/{analysis_id}")
 async def get_analysis(analysis_id: str) -> dict[str, Any]:
     return job_view(registry, require_job(analysis_id))
+
+
+def require_item(job: Job, item_id: str) -> dict[str, Any]:
+    item = job.find_item(item_id)
+    if item is None:
+        raise not_found("ไม่พบชิ้นนี้ในงานวิเคราะห์ (item_id)")
+    return item
+
+
+@app.patch("/v1/analyses/{analysis_id}/items/{item_id}")
+async def patch_item(analysis_id: str, item_id: str, body: ItemPatch = Body(...)) -> dict[str, Any]:
+    job = require_job(analysis_id)
+    item = require_item(job, item_id)
+    if isinstance(body, SetType):
+        if body.waste_type_code != item["waste_type_code"]:
+            item["waste_type_code"] = body.waste_type_code
+            item["condition"] = None  # a new type needs its own confirmed condition
+            item["edited"] = True
+    else:
+        code = item["waste_type_code"]
+        if not requires_condition(code):
+            raise HTTPException(status_code=422, detail=f"ชนิด {code} ไม่มีตัวเลือกสภาพ")
+        if body.condition not in CONDITION_CHOICES[code]:
+            raise HTTPException(status_code=422,
+                                detail=f"สภาพ {body.condition} ใช้กับ {code} ไม่ได้ เลือกจาก {list(CONDITION_CHOICES[code])}")
+        item["condition"] = body.condition
+        item["edited"] = True
+    return item_view(registry, job, item)

@@ -139,10 +139,18 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Prom
   );
 }
 
-/** Converts HEIC/HEIF when the browser cannot decode it natively. */
+/**
+ * Converts HEIC/HEIF when the browser cannot decode it natively (Safari can; Chrome and Firefox cannot).
+ * The decoder (~2.7 MB, WebAssembly) is downloaded only in that case.
+ */
 async function heicToPng(file: Blob): Promise<Blob> {
-  void file;
-  throw new PhotoPrepareError("heic");
+  try {
+    const { default: heic2any } = await import("heic2any");
+    const converted = await heic2any({ blob: file, toType: "image/png" });
+    return Array.isArray(converted) ? converted[0] : converted;
+  } catch {
+    throw new PhotoPrepareError("heic");
+  }
 }
 
 /** Upright, fitted inside 1280 x 1280, re-encoded as PNG. Throws PhotoPrepareError with a reason. */

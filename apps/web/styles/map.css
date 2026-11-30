@@ -1,0 +1,198 @@
+/* Map frame, pins and credit. Pins are DOM buttons so they share tokens with the cards. */
+
+.bkk-map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #efe5d1;
+}
+
+.bkk-map__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.bkk-map--preview .bkk-map__canvas,
+.bkk-map--preview .maplibregl-canvas {
+  pointer-events: none;
+}
+
+.bkk-map__credit {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #fffaf0e6;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.bkk-map .maplibregl-ctrl-group {
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 6px 16px #17234022;
+}
+
+.bkk-map .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+
+.bkk-map .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--line);
+}
+
+.bkk-map .maplibregl-ctrl button:focus-visible {
+  outline: 3px solid var(--terra);
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+/* ---------- Pins ---------- */
+
+.map-pin {
+  --pin-bg: var(--paper);
+  --pin-fg: var(--ink);
+  --pin-ring: var(--ink);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-pin__head {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2.5px solid var(--pin-ring);
+  border-radius: 50%;
+  background: var(--pin-bg);
+  color: var(--pin-fg);
+  box-shadow: 0 4px 10px #17234038;
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+
+.map-pin--hazardous {
+  --pin-bg: var(--bin-red);
+  --pin-fg: #fff;
+  --pin-ring: #fff;
+}
+
+.map-pin--recycling {
+  --pin-bg: var(--bin-yellow);
+  --pin-fg: var(--ink);
+  --pin-ring: var(--ink);
+}
+
+.map-pin--mixed_collection {
+  --pin-bg: var(--bin-blue);
+  --pin-fg: #fff;
+  --pin-ring: #fff;
+}
+
+.map-pin--office {
+  --pin-bg: var(--paper);
+  --pin-fg: var(--ink);
+  --pin-ring: var(--ink);
+}
+
+.map-pin--demo .map-pin__head {
+  outline: 2px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+.map-pin__tag {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border: 1.5px dashed var(--ink);
+  border-radius: 999px;
+  background: var(--acid);
+  color: var(--ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.map-pin:hover .map-pin__head {
+  transform: translateY(-2px);
+}
+
+.map-pin.is-selected .map-pin__head {
+  transform: scale(1.18);
+  box-shadow:
+    0 0 0 4px var(--paper),
+    0 0 0 7px var(--cobalt),
+    0 8px 18px #17234055;
+}
+
+.map-pin:focus-visible {
+  outline: 3px solid var(--terra);
+  outline-offset: 0;
+  border-radius: 50%;
+}
+
+.map-user {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--cobalt);
+  box-shadow:
+    0 0 0 6px #1746d133,
+    0 2px 6px #17234055;
+}
+
+/* Card-sized glyph matching the pins */
+.pin-glyph {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.pin-glyph--hazardous {
+  border-color: var(--bin-red);
+  background: var(--bin-red);
+  color: #fff;
+}
+
+.pin-glyph--recycling {
+  border-color: var(--ink);
+  background: var(--bin-yellow);
+  color: var(--ink);
+}
+
+.pin-glyph--mixed_collection {
+  border-color: var(--bin-blue);
+  background: var(--bin-blue);
+  color: #fff;
+}
+
+.pin-glyph--demo {
+  outline: 2px dashed var(--ink);
+  outline-offset: 2px;
+}

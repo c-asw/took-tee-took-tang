@@ -342,6 +342,8 @@ a:hover {
   min-height: 44px;
   font-weight: 700;
   color: var(--cobalt);
+  /* Thai below-vowels (ุ ู) sit low; keep the underline clear of them. */
+  text-underline-offset: 0.36em;
 }
 
 /* ---------- Cards ---------- */

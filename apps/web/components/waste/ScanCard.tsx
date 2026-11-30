@@ -24,6 +24,10 @@ interface ScanCardProps {
   photo: PhotoState | null;
   photoError: string | null;
   photoNote: string | null;
+  /** True while the photo is being scaled to 1280 px and re-encoded. */
+  preparing: boolean;
+  /** e.g. "ย่อจาก 4032 × 3024 เป็น 1280 × 960 · PNG 1.9 MB"; null before a photo is ready. */
+  preparedNote: string | null;
   onBrowse: () => void;
   onCamera: () => void;
   onDropFile: (file: File) => void;
@@ -61,6 +65,8 @@ export function ScanCard(props: ScanCardProps) {
     photo,
     photoError,
     photoNote,
+    preparing,
+    preparedNote,
     onBrowse,
     onCamera,
     onDropFile,
@@ -188,6 +194,17 @@ export function ScanCard(props: ScanCardProps) {
                 <span className="dropzone__hint">หรือลากไฟล์รูปมาวาง</span>
               </button>
             )}
+            {preparing && (
+              <p className="status status--info" role="status" data-testid="photo-preparing">
+                <Icon name="refresh" className="spin-slow" />
+                <span>กำลังหมุนรูปให้ตั้งตรงและย่อเป็นไม่เกิน 1280 พิกเซล…</span>
+              </p>
+            )}
+            {photo && preparedNote && !preparing && (
+              <p className="field__hint" data-testid="photo-prepared">
+                {preparedNote}
+              </p>
+            )}
             {photoNote && <p className="field__hint">{photoNote}</p>}
             {photoError && (
               <p className="status status--error" role="alert">
@@ -212,7 +229,9 @@ export function ScanCard(props: ScanCardProps) {
                 </div>
               </div>
             )}
-            <p className="field__hint">รับไฟล์ JPEG, PNG หรือ WebP ขนาดไม่เกิน 10 MiB และไม่เกิน 24 ล้านพิกเซล</p>
+            <p className="field__hint">
+              รับ JPEG, PNG, WebP และ HEIC ก่อนส่ง ระบบหมุนรูปให้ตั้งตรง ย่อให้ไม่เกิน 1280 × 1280 พิกเซล แล้วแปลงเป็น PNG
+            </p>
           </div>
         </li>
 
@@ -227,7 +246,7 @@ export function ScanCard(props: ScanCardProps) {
               block
               data-testid="submit"
               icon={<Icon name="search" />}
-              disabled={!photo || !areaId}
+              disabled={!photo || !areaId || preparing}
               loading={busy}
               onClick={onAnalyze}
             >

@@ -17,7 +17,7 @@ import { useGeolocation } from "@/components/geo/useGeolocation";
 import { api, describeError, isNetworkError } from "@/lib/api";
 import { boxFromCorners, boxLargeEnough } from "@/lib/bbox";
 import { sameDistrict, suggestArea } from "@/lib/geo";
-import { photoProblemText, PhotoPrepareError, prepareUpload, type PreparedPhoto } from "@/lib/image";
+import { describePrepared, photoProblemText, PhotoPrepareError, prepareUpload, type PreparedPhoto } from "@/lib/image";
 import { SCENE_LABELS, wasteLabel } from "@/lib/labels";
 import { toProxyPath } from "@/lib/proxy-path";
 import * as session from "@/lib/session";
@@ -96,6 +96,8 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
   const [photo, setPhoto] = useState<PhotoState | null>(restored?.photo ?? null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoNote, setPhotoNote] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [preparedNote, setPreparedNote] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(restored?.plan ?? null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(restored?.selectedItemId ?? null);
@@ -307,6 +309,7 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
   const acceptPhoto = useCallback(
     async (file: Blob, name: string) => {
       setPhotoError(null);
+      setPreparing(true);
       // Upright, fitted inside 1280 x 1280, PNG. The prepared image is both uploaded and shown.
       let prepared: PreparedPhoto;
       try {
@@ -314,7 +317,10 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
       } catch (error) {
         setPhotoError(photoProblemText(error instanceof PhotoPrepareError ? error.problem : "decode", file));
         return;
+      } finally {
+        setPreparing(false);
       }
+      setPreparedNote(describePrepared(prepared));
       const url = URL.createObjectURL(prepared.blob);
       const hadWork = state.phase !== "idle";
       clearJob();
@@ -629,6 +635,8 @@ export function HomeClient({ samples }: { samples: Sample[] }) {
           photo={photo}
           photoError={photoError ?? restoreError}
           photoNote={photoNote}
+          preparing={preparing}
+          preparedNote={preparedNote}
           onBrowse={() => browseInputRef.current?.click()}
           onCamera={() => cameraInputRef.current?.click()}
           onDropFile={onPhotoFile}

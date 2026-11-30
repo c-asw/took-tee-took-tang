@@ -65,6 +65,20 @@ export interface PreparedPhoto {
   ms: number;
 }
 
+function megabytes(bytes: number) {
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** One-line Thai summary of what will be sent, for the person and for demo checks. */
+export function describePrepared(photo: PreparedPhoto): string {
+  const format = photo.blob.type === "image/png" ? "PNG" : "JPEG";
+  const size =
+    photo.width === photo.sourceWidth && photo.height === photo.sourceHeight
+      ? `ขนาด ${photo.width} × ${photo.height} พิกเซล ไม่ต้องย่อ`
+      : `ย่อจาก ${photo.sourceWidth} × ${photo.sourceHeight} เป็น ${photo.width} × ${photo.height} พิกเซล`;
+  return `${size} · ส่งเป็น ${format} ${megabytes(photo.blob.size)} (ต้นฉบับ ${megabytes(photo.sourceBytes)}) · เตรียมใน ${(photo.ms / 1000).toFixed(1)} วินาที`;
+}
+
 export function isHeic(file: { type: string; name?: string }, name: string = file.name ?? ""): boolean {
   return /image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(name);
 }

@@ -73,7 +73,7 @@ export function PhotoActions({
       <input
         ref={browseRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/*"
+        accept="image/*,image/heic,image/heif,.heic,.heif"
         className="visually-hidden"
         tabIndex={-1}
         aria-label="ไฟล์ภาพที่เลือกจากเครื่อง"

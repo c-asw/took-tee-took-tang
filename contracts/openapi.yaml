@@ -562,6 +562,7 @@ components:
       - battery_lithium
       - mobile_phone
       - light_bulb
+      - medical_sharps
     Guidance:
       type: object
       required:

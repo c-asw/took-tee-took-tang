@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 WasteCode = Literal[
     "food_waste", "fruit_peel", "plastic_bottle", "aluminum_can", "snack_wrapper", "plastic_bag",
     "battery_unknown", "battery_other_unknown", "battery_alkaline", "battery_rechargeable",
-    "battery_lithium", "mobile_phone", "light_bulb",
+    "battery_lithium", "mobile_phone", "light_bulb", "medical_sharps",
 ]
 Condition = Literal["normal", "swollen", "broken", "clean_dry", "soiled"]
 

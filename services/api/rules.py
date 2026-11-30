@@ -55,6 +55,11 @@ NO_GUIDANCE_NOTE = (
     "ยังระบุชนิดถ่านไม่ได้ จึงยังไม่แนะนำถังหรือจุดรับ ลองถ่ายฉลากบนตัวถ่านให้ชัดแล้วแก้ชนิด "
     "หรือโทรสอบถามสำนักงานเขตเพื่อสอบถามช่องทางทิ้ง"
 )
+SHARPS_NOTE = (
+    "เข็มฉีดยาเป็นขยะติดเชื้อ ห้ามทิ้งลงถังขยะทั่วไปหรือถังรีไซเคิล ห้ามสวมปลอกเข็มกลับด้วยมือ "
+    "ใส่ขวดพลาสติกแข็งหรือกระป๋องที่มีฝาปิดแน่น เขียนว่า \"ขยะติดเชื้อ\" แล้วสอบถามโรงพยาบาล คลินิก "
+    "หรือศูนย์บริการสาธารณสุขใกล้บ้านว่ารับคืนหรือไม่"
+)
 RECYCLING_MATERIAL = {"plastic_bottle": "พลาสติก", "aluminum_can": "โลหะ"}
 PHONE_BATTERY_TYPES = ("battery_lithium",)
 
@@ -89,6 +94,9 @@ def guidance_for(code: str, condition: str | None) -> dict[str, Any]:
     if code == "battery_other_unknown":
         return {"kind": "no_guidance", "bin_code": None, "question": None,
                 "label_th": "ยังไม่มีคำแนะนำ", "note_th": NO_GUIDANCE_NOTE}
+    if code == "medical_sharps":
+        return {"kind": "dropoff", "bin_code": None, "question": None,
+                "label_th": "ขยะติดเชื้อ ห้ามทิ้งลงถังใดถังหนึ่ง", "note_th": SHARPS_NOTE}
     if requires_condition(code) and condition is None:
         return {"kind": "needs_answer", "bin_code": None, "question": condition_question(code),
                 "label_th": "รอยืนยันสภาพ"}

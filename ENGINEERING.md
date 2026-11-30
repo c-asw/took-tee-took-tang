@@ -7,6 +7,7 @@
 - Compose: `docker compose up --build` (API อย่างเดียว: `docker compose up -d --build api`) เปิดให้เครื่อง FE ผ่าน Tailscale ด้วย `BIND_IP=<tailscale-ip> docker compose up -d api`
 - Env: `OLLAMA_BASE_URL` (native ค่าเริ่มต้น `http://127.0.0.1:11436`, compose `http://host.docker.internal:11436`), `OLLAMA_MODEL` (`qwen3-vl:4b-instruct-q4_K_M`), `PROMPT_DIR` (image ตั้ง `/prompts`; checkout ไล่หา `prompts/` ขึ้นไปทุกระดับจาก `services/api`), `REFERENCE_DIR` (ค่าเริ่มต้น `services/api/reference`), `ANALYSIS_DEADLINE_S` 150, `MODEL_CALL_TIMEOUT_S` 90
 - Unit + contract tests: `cd services/api && .venv/bin/pip install pyyaml jsonschema && .venv/bin/python -m pytest -q` (33 tests ใช้ VisionPipeline จริงคุยกับ Ollama จำลองผ่าน httpx.MockTransport และตรวจทุก response กับ `contracts/openapi.yaml`)
+- ตรวจสัญญากับ API ที่รันอยู่จริงด้วยรูปจริง: `services/api/.venv/bin/python tools/contract_smoke.py <photo> http://100.78.231.74:8000` (หรือผ่าน proxy เว็บ `http://127.0.0.1:3000/api`) ผล 11:16 น. ผ่าน Tailscale: 21/21 ผ่าน, T12 วิเคราะห์เสร็จ 5.6 s
 - ลองรูปจริง: `services/api/.venv/bin/python tools/try_analysis.py <photo> bkk-bang-na [http://127.0.0.1:3000/api]`
 
 ### โครงสร้าง
@@ -18,6 +19,11 @@
 | `rules.py` | กฎถัง/คำถาม/จุดรับแบบ deterministic และการ match ทะเบียน |
 | `jobs.py` | job store ในหน่วยความจำ, item view, plan |
 | `registry.py` | โหลด `services/api/reference/*.json` normalize ชื่อเขต (`เขตบางนา` = `บางนา`) |
+
+### ต่อ FE ผ่าน Tailscale (ไม่ต้อง pull โค้ด BE)
+- API รันใน compose บนเครื่อง BE `bx69-car10` เปิดเฉพาะ `100.78.231.74:8000` (`BIND_IP=100.78.231.74 docker compose up -d api`)
+- เครื่อง FE: `curl http://100.78.231.74:8000/health/ready` ต้องได้ `model_available:true` แล้ว `BE_ORIGIN=http://100.78.231.74:8000 npm run dev -- --hostname 0.0.0.0 --port 3000`
+- proxy ฝั่ง FE แปลง `/api/v1/...` → `/v1/...` และ `/api/health/ready` → `/health/ready` คง query, multipart และ status
 
 ### การตัดสินใจที่ FE ควรรู้
 - `status_url` เป็น `/v1/analyses/{id}` เสมอ (browser เติม `/api` เอง)
@@ -53,6 +59,5 @@
 
 ### ยังค้าง / ข้อจำกัด
 - ยังไม่ได้ทดสอบ POST รูปผ่านเว็บ (`/api/v1/analyses` ผ่าน Next proxy) เพราะ branch FE ยังไม่มี ต้องทำหลังรวม branch
-- เครื่อง BE นี้ Docker สร้าง network ใหม่ไม่ได้ ("all predefined address pools have been fully subnetted") เพราะมี network ค้างจากโปรเจกต์อื่น 36 อัน ตอนทดสอบใช้ override ชั่วคราว `-f /tmp/ttt-net-override.yaml` กำหนด subnet เอง compose.yaml ใน repo ไม่ได้เปลี่ยนเรื่องนี้
 - job เก็บในหน่วยความจำ (สูงสุด 500 งาน) รีสตาร์ต API แล้วงานเดิมหาย
 - ถังแดง (`red`) มีใน enum แต่กฎตอนนี้ส่งขยะอันตรายไปจุดรับ (`kind=dropoff`) ไม่ส่งลงถัง

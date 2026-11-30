@@ -176,3 +176,18 @@ def test_single_food_crop_checked_for_peel(client, ollama):
     job = analyse(client, ollama, [det(("food_waste", [100, 100, 600, 600])), {"waste_type_code": "fruit_peel"}])
     assert job["items"][0]["waste_type_code"] == "fruit_peel"
     assert len(ollama.requests) == 2
+
+
+def test_model_is_pinned_in_memory(client, ollama):
+    import time
+    deadline = time.monotonic() + 2
+    while not ollama.warmups and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert ollama.warmups == [{"model": "qwen3-vl:4b-instruct-q4_K_M", "keep_alive": -1}]
+    analyse(client, ollama, [det()])
+    assert ollama.requests[0]["keep_alive"] == -1
+
+
+def test_keep_alive_env_parsing():
+    from config import _keep_alive
+    assert _keep_alive("-1") == -1 and _keep_alive("30m") == "30m" and _keep_alive("0") == 0

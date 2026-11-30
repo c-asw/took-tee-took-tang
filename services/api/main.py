@@ -55,7 +55,7 @@ state = AppState()
 
 def get_pipeline() -> VisionPipeline:
     if state.pipeline is None:
-        state.client = OllamaClient(settings.ollama_base_url, settings.model)
+        state.client = OllamaClient(settings.ollama_base_url, settings.model, keep_alive=settings.keep_alive)
         state.pipeline = VisionPipeline(settings, state.client)
         state.model_lock = asyncio.Semaphore(1)
     return state.pipeline
@@ -64,13 +64,23 @@ def get_pipeline() -> VisionPipeline:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     get_pipeline()
-    log.info("model=%s ollama=%s prompts=%s reference=%s", settings.model, settings.ollama_base_url,
-             settings.prompt_dir, settings.reference_dir)
+    log.info("model=%s ollama=%s keep_alive=%s prompts=%s reference=%s", settings.model, settings.ollama_base_url,
+             settings.keep_alive, settings.prompt_dir, settings.reference_dir)
+    warm = asyncio.create_task(_warm_up())
+    state.tasks.add(warm)
+    warm.add_done_callback(state.tasks.discard)
     yield
     for task in list(state.tasks):
         task.cancel()
     if state.client:
         await state.client.aclose()
+
+
+async def _warm_up() -> None:
+    t0 = time.monotonic()
+    ok = await state.client.warm_up()
+    log.info("model warm-up %s in %d ms (keep_alive=%s)", "ok" if ok else "failed",
+             int((time.monotonic() - t0) * 1000), settings.keep_alive)
 
 
 app = FastAPI(title="ถูกที่ถูกทาง API", version="1.1.0", lifespan=lifespan)

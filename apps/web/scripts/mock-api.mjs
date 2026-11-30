@@ -57,6 +57,8 @@ const CONDITIONS = ["normal", "swollen", "broken", "clean_dry", "soiled"];
 const jobs = new Map();
 const droppedOnce = new Set();
 let seq = 0;
+/** What the last POST /v1/analyses carried. Read by scripts/upload-check.mjs from GET /__mock/last-upload. */
+let lastUpload = null;
 
 const normDistrict = (value) => String(value).trim().replace(/^เขต\s*/, "");
 const areaById = (id) => areas.find((area) => area.area_id === id);
@@ -298,6 +300,7 @@ const server = http.createServer(async (req, res) => {
         model: "mock-test-double",
       });
     }
+    if (req.method === "GET" && url.pathname === "/__mock/last-upload") return send(res, 200, lastUpload ?? {});
     if (req.method === "GET" && url.pathname === "/v1/areas") return send(res, 200, { items: areas });
     if (req.method === "GET" && url.pathname === "/v1/waste-types") {
       return send(res, 200, {
@@ -315,9 +318,17 @@ const server = http.createServer(async (req, res) => {
       const areaId = form.area_id.data.toString("utf8").trim();
       if (!areaById(areaId)) return send(res, 422, { detail: `unknown area_id ${areaId}` });
       const bytes = form.image.data;
-      const isImage =
-        (bytes[0] === 0xff && bytes[1] === 0xd8) || bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+      const isPng = bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+      const isImage = (bytes[0] === 0xff && bytes[1] === 0xd8) || isPng;
       if (!isImage) return send(res, 400, { detail: "not a JPEG or PNG image" });
+      lastUpload = {
+        type: isPng ? "png" : "jpeg",
+        width: isPng ? bytes.readUInt32BE(16) : null,
+        height: isPng ? bytes.readUInt32BE(20) : null,
+        bytes: bytes.length,
+        filename: form.image.filename ?? null,
+        contentType: /content-type:\s*([^\r\n]+)/i.exec(form.image.head)?.[1] ?? null,
+      };
       const id = `mock${Date.now().toString(36)}${(seq++).toString(36)}`;
       const job = { analysis_id: id, status: "queued", items: [], area_id: areaId, scene_objects: [] };
       jobs.set(id, job);

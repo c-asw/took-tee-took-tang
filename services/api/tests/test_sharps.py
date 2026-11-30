@@ -49,3 +49,40 @@ def test_user_can_correct_to_and_from_sharps(client, ollama):
 def test_waste_types_lists_sharps(client):
     names = {w["waste_type_code"]: w["name_th"] for w in client.get("/v1/waste-types").json()["items"]}
     assert names["medical_sharps"] == "เข็มฉีดยาและของมีคมทางการแพทย์" and len(names) == 14
+
+
+def test_sharps_scan_adds_verified_box_only(client, ollama):
+    ollama.scan_replies = [{"sharps": [[100, 100, 400, 200], [500, 500, 900, 600]]}]
+    job = analyse(client, ollama, [det(), {"object": "syringe_or_needle"}, {"object": "pen_or_marker"}])
+    assert [(i["waste_type_code"], i["bbox"]) for i in job["items"]] == [("medical_sharps", [0.1, 0.1, 0.4, 0.2])]
+
+
+def test_sharps_scan_relabels_overlapping_item(client, ollama):
+    ollama.scan_replies = [{"sharps": [[300, 100, 700, 900]]}]
+    job = analyse(client, ollama, [det(("plastic_bottle", [300, 100, 700, 900])), {"object": "syringe_or_needle"}])
+    assert [i["waste_type_code"] for i in job["items"]] == ["medical_sharps"]
+    assert job["items"][0]["model_waste_type_code"] == "plastic_bottle"
+
+
+def test_no_scan_when_first_pass_found_sharps(client, ollama):
+    analyse(client, ollama, [det(("medical_sharps", [100, 300, 700, 500]))])
+    assert ollama.scan_requests == []
+
+
+def test_battery_crop_drops_butts_and_converts_needles(client, ollama):
+    job = analyse(client, ollama, [det(("battery_unknown", [100, 100, 150, 200]), ("battery_unknown", [300, 300, 350, 400]),
+                                       ("battery_unknown", [600, 600, 650, 700]), scene=[("plate", [0, 0, 1000, 1000])]),
+                                   {"object": "cigarette_butt"}, {"object": "syringe_or_needle"},
+                                   {"object": "battery_cell_or_pack"}])
+    assert [i["waste_type_code"] for i in job["items"]] == ["medical_sharps", "battery_unknown"]
+
+
+def test_battery_off_tableware_is_not_recropped(client, ollama):
+    job = analyse(client, ollama, [det(("battery_unknown", [100, 100, 300, 600]))])
+    assert len(ollama.requests) == 1 and job["items"][0]["waste_type_code"] == "battery_unknown"
+
+
+def test_food_crop_drops_non_food(client, ollama):
+    job = analyse(client, ollama, [det(("food_waste", [100, 100, 300, 300]), ("food_waste", [500, 500, 700, 700])),
+                                   {"waste_type_code": "not_food"}, {"waste_type_code": "food_waste"}])
+    assert [i["bbox"] for i in job["items"]] == [[0.5, 0.5, 0.7, 0.7]]

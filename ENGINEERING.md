@@ -122,37 +122,41 @@
 - job เก็บในหน่วยความจำ (สูงสุด 500 งาน) รีสตาร์ต API แล้วงานเดิมหาย
 - ถังแดง (`red`) มีใน enum แต่กฎตอนนี้ส่งขยะอันตรายไปจุดรับ (`kind=dropoff`) ไม่ส่งลงถัง
 
-## การทดลอง `medical_sharps` (branch `exp/medical-sharps`, ยังไม่ merge) · 30 พ.ย. 2569 12:00 น.
+## การทดลอง `medical_sharps` (branch `exp/medical-sharps`, ยังไม่ merge) · 30 พ.ย. 2569 12:00–12:40 น.
 เพิ่มชนิด `medical_sharps` ("เข็มฉีดยาและของมีคมทางการแพทย์") เพื่อดูว่าโมเดลแยกเข็มฉีดยาได้ไหม และกระทบชนิดเดิมหรือไม่
 
 ### สิ่งที่แก้
 - `contracts/openapi.yaml` เพิ่ม `medical_sharps` ใน `WasteCode` (ต้องให้ Lead อนุมัติก่อน merge และ FE ต้องรู้จักชนิดนี้)
 - `references/waste-types.json` และ `services/api/reference/waste-types.json` เพิ่มชื่อไทย
 - กฎ: `kind: "dropoff"`, `bin_code: null`, ไม่มีคำถาม, `note_th` บอกวิธีเก็บ (ห้ามทิ้งถังทั่วไป/รีไซเคิล ห้ามสวมปลอกคืน ใส่ขวดแข็งปิดฝา เขียน "ขยะติดเชื้อ" ถามโรงพยาบาล คลินิก หรือศูนย์บริการสาธารณสุข) ทะเบียนยังไม่มีจุดรับขยะติดเชื้อที่มีแหล่งอ้างอิง ชิ้นนี้จึงอยู่ใน `plan.unmatched` เสมอ และ `/v1/dropoffs` คืนว่าง
-- `vision.py` เพิ่มประโยคใน DETECT_USER ให้โมเดลรู้ว่า syringe, hypodermic needle, lancet, pen needle คือ `medical_sharps` ไม่ใช่ขวดหรือถ่าน (ไม่แก้ `prompts/vision-system.txt`)
-- pytest 39 ข้อผ่าน (เพิ่ม `tests/test_sharps.py` 4 ข้อ)
+- `vision.py` (ไม่แก้ `prompts/vision-system.txt`)
+  1. ประโยคใน DETECT_USER บอกว่า syringe, hypodermic needle, lancet, pen needle คือ `medical_sharps`
+  2. ถ้ารอบแรกไม่เจอเข็ม ถามโมเดลอีกครั้งเฉพาะเรื่องเข็ม (`sharps_scan`) แล้วตรวจ crop ทุกกรอบที่ได้ (`sharps_crop`) เก็บเฉพาะที่ตอบว่าเป็นเข็ม ใช้เวลาเพิ่มราว 0.4 s ต่อรูปเมื่อไม่มีเข็ม
+  3. เศษอาหารที่ไม่ได้อยู่บนจาน/ชาม/แก้ว ตรวจ crop ว่าเป็นเปลือกผลไม้ อาหาร หรือไม่ใช่อาหาร (`food_crop`) ไม่ใช่อาหารจะถูกตัดทิ้ง (เดิมตรวจเฉพาะกรณีมีเศษอาหารชิ้นเดียวและไม่มี scene object)
+  4. ตรวจ crop ถ่านบนจาน ตอบได้เพิ่มว่าเป็นก้นบุหรี่ ฝาขวด หรือเข็ม เคยลองตรวจ crop ถ่านทุกชิ้น แต่เพิ่มเวลาราว 4 s ต่อรูปและไม่ช่วยรูป S07 จึงไม่ใช้
+- pytest 45 ข้อผ่าน (`tests/test_sharps.py` 10 ข้อ)
+- `tools/eval_photos.py` ให้คะแนน API ที่รันอยู่กับ manifest รูปที่ติดป้ายแล้ว รูปและ manifest อยู่นอก repo ที่ `~/ai-skill-war/test-photos/`
 
-### ผลรูปจริง (โมเดลเดียวกัน, เขตบางนา)
-รูปทดสอบจาก Wikimedia Commons ไม่ได้ใส่ใน repo
-| รูป | ในภาพ | ก่อนแก้ (main) | enum อย่างเดียว | enum + ประโยคใน DETECT_USER |
+### ผลวัด (โมเดลจริง, เขตบางนา)
+ชุด tune 13 รูปใช้ปรับ ชุด holdout 12 รูปแยกไว้วัดอย่างเดียว ไม่ได้ใช้ปรับ
+| ชุด | ตัวชี้วัด | main | v1 (enum + ประโยค) | v3 (+ scan + crop) |
 |---|---|---|---|---|
-| S01 กราจ | เข็มอินซูลิน 1 | ไม่มีขยะ | ไม่มีขยะ | medical_sharps 1 ✓ |
-| S02 สายน้ำเกลือ+เข็ม | ชุดสายและเข็ม | ไม่มีขยะ | ไม่มีขยะ | ไม่มีขยะ ✗ |
-| S03 ลิ้นชัก | เข็ม 2 + ของเล่น | ไม่มีขยะ | ไม่มีขยะ | medical_sharps 2 ✓ แต่ของเล่น 2 ชิ้นเป็น food_waste ✗ |
-| S04 บนตู้ | เข็ม 1 | ไม่มีขยะ | ไม่มีขยะ | ไม่มีขยะ ✗ |
-| S05 พื้นขาว | เข็ม 1 | ไม่มีขยะ | ไม่มีขยะ | medical_sharps 1 ✓ |
-| S06 พื้นขาว | เข็ม 4 | ไม่มีขยะ | ไม่มีขยะ | medical_sharps 4 ✓ |
-| S07 ถนน | เข็ม 1 + ก้นบุหรี่/ฝา | battery_unknown 4 ✗ | เหมือนก่อนแก้ | medical_sharps 1 ✓ + battery_unknown 3 (ก้นบุหรี่ เดิมก็ผิด) |
-| S08 เข็มปากกาอินซูลินในซอง | เข็ม 1 | plastic_bottle → ถังเหลือง ✗ | plastic_bottle ✗ | ไม่มีขยะ (ไม่ผิดอันตรายแล้ว แต่ยังพลาด) |
-| C01, C02 ปากกา | ไม่ใช่เข็ม | ไม่มีขยะ | ไม่มีขยะ | ไม่มีขยะ ✓ ไม่เรียกปากกาเป็นเข็ม |
-| C03 หลอดดูด | ไม่ใช่เข็ม | ไม่มีขยะ | ไม่มีขยะ | ไม่มีขยะ ✓ |
-| C04, C05 ขวดพลาสติก | ขวด | plastic_bottle | plastic_bottle | plastic_bottle ✓ |
+| tune | เข็มที่เจอ | 0/12 | 9/12 | 10/12 |
+| tune | รูปที่มีเข็มและเจออย่างน้อย 1 | 0/8 | 6/8 | 6/8 |
+| tune | ชิ้นผิดชนิดอื่น | 5 | 5 | 4 |
+| holdout | เข็มที่เจอ | 0/14 | 6/14 | 9/14 |
+| holdout | รูปที่มีเข็มและเจออย่างน้อย 1 | 0/6 | 4/6 | 5/6 |
+| holdout | ชิ้นผิดชนิดอื่น | 4 | 0 | 0 |
+| ทั้งสองชุด | รูปที่ไม่มีเข็ม (ปากกา หลอด ปรอทวัดไข้ ปิเปต ก้นบุหรี่ ของเล่น ขวด อาหาร) ถูกเรียกว่าเข็ม | 0/11 | 0/11 | 0/11 |
+| rehearsal | ชนิดและจำนวนเท่าเดิม | 7/7 | 7/7 | 7/7 |
 
-สรุป: เพิ่มแค่ enum ไม่พอ โมเดลไม่เลือกเอง ต้องมีประโยคใน DETECT_USER เจอเข็ม 9 จาก 12 ชิ้นใน 6 จาก 8 รูป ไม่มีของที่ไม่ใช่เข็มถูกเรียกเป็นเข็ม แต่รูป S03 มีเศษอาหารปลอม 2 ชิ้นที่ก่อนแก้ไม่มี
+- main เรียกเข็มผิดเป็นถ่าน (V03, V05, S07) และขวด (S08 → ถังเหลือง) v3 ไม่เหลือกรณีที่เข็มถูกส่งไปถังเหลือง
+- นับเข็มเกิน 5 ชิ้นใน holdout (V02 นับเข็มกับปลอกแยกกัน, V05 นับปลอกส้ม, V06 นับกระบอกแก้วที่ถอดแยก) ไม่อันตรายเพราะทุกชิ้นได้คำแนะนำแบบขยะติดเชื้อ
+- ยังพลาด: S02 (ชุดสายน้ำเกลือ), S08 (เข็มปากกาในซอง), V04 (เข็มเล็กบนถนนรก), เข็มเปล่าใน V01 ได้ 3/6
+- ผิดที่เหลือ: S03 ของเล่นสีส้ม 1 ชิ้นเป็นเปลือกผลไม้ (v1 มีเศษอาหารปลอม 2 ชิ้น), S07 ก้นบุหรี่ 3 ชิ้นเป็นถ่าน (ผิดตั้งแต่ main)
+- เวลา server ของรูป rehearsal กับ v3: 3.2–7.7 s ช่วงทดสอบ FE ใช้ Ollama ตัวเดียวกันอยู่ เวลาบางรูปจึงยาวขึ้น
 
-### ผลกระทบกับรูปซ้อมเดิม
-T02, T12, T13, W09, W14, banana, swollen-battery ได้ชนิดและจำนวนเหมือน main ทุกรูป กรอบต่างกันไม่เกิน 0.001 เวลาไม่เปรียบเทียบกันได้ เพราะช่วงทดสอบมี FE ใช้ Ollama ตัวเดียวกันอยู่
-
-### ที่มาของรูปทดสอบ (Wikimedia Commons)
+### ที่มาของรูปทดสอบ (Wikimedia Commons, ไม่ได้ใส่ใน repo)
 - S01, S03, S04: Biscuitroot, CC BY-SA 4.0 · S02: U.S. FDA, public domain · S05: Nadina Wiórkiewicz, CC BY-SA 3.0 · S06: Intropin, CC BY-SA 3.0 · S07: GoToVan, CC BY 2.0 · S08: Marius Vassnes, CC BY-SA 4.0
 - C01: Augustus Binu, CC BY-SA 3.0 · C02: Kevin Brown, CC BY-SA 4.0 · C03 "Plastic straws (42397305105).jpg" CC BY 2.0 · C04 "Littered plastic bottle.jpg" CC BY-SA 4.0 · C05 "Plastic Bottle Litter in Bora Bora.jpg" CC0
+- holdout: V01, V06 "Hypodermic needle (1).JPG" Intropin CC BY-SA 3.0 / "SyringeAllGlass.jpg" Nwbeeson CC BY-SA 4.0 · V02 "Hypodermic needle with needle cap.jpeg" CC BY-SA 2.5 · V03 "Insulin syringe foto.jpg" CC BY-SA 4.0 · V04 "Hypodermic needles on Station St.jpg" Trumpeteerx CC BY-SA 4.0 · V05 "Heroin paraphernalia.jpg" Matthew T Rader CC BY-SA 4.0 · X01 "Clinical thermometer 38.7.JPG" Menchi CC BY-SA 3.0 · X02 "Plastic pipette-5ml.jpg" Nadina Wiórkiewicz CC BY-SA 3.0 · X03 "Cigarette butts in a smoke-free area.jpg" quellatizia CC BY-SA 4.0 · X04 "Grey toy car.jpg" Jebulon CC0 · X05 "Food waste Seoul.jpg" kallerna CC BY-SA 4.0 · X06 "Banquet food waste.jpg" Celiafung CC BY-SA 3.0

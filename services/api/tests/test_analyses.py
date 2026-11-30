@@ -147,3 +147,32 @@ def test_plastic_bag_condition(client, ollama):
     assert soiled["guidance"]["kind"] == "bin" and soiled["guidance"]["bin_code"] == "blue"
     clean = client.patch(url, json={"action": "set_condition", "condition": "clean_dry"}).json()
     assert clean["guidance"]["kind"] == "dropoff"
+
+
+def test_plate_checks(client, ollama):
+    # empty dishes stay empty; edible remains become one food item
+    empty = analyse(client, ollama, [det(scene=[("plate", [100, 100, 900, 900])]),
+                                     {"visible": "empty_dishes", "food_boxes": []}])
+    assert empty["status"] == "completed" and empty["items"] == []
+    food = analyse(client, ollama, [det(scene=[("plate", [100, 100, 900, 900])]),
+                                    {"visible": "edible_remains", "food_boxes": [[200, 200, 400, 500], [300, 400, 500, 600]]}])
+    assert [i["waste_type_code"] for i in food["items"]] == ["food_waste"]
+    assert food["items"][0]["bbox"] == [0.2, 0.2, 0.5, 0.6]
+
+
+def test_whole_plate_food_box_is_tightened(client, ollama):
+    job = analyse(client, ollama, [det(("food_waste", [70, 70, 930, 910]), scene=[("plate", [70, 70, 930, 910])]),
+                                   {"visible": "edible_remains", "food_boxes": [[100, 150, 450, 800]]}])
+    assert job["items"][0]["bbox"] == [0.1, 0.15, 0.45, 0.8]
+
+
+def test_battery_on_plate_rechecked(client, ollama):
+    job = analyse(client, ollama, [det(("battery_unknown", [300, 300, 500, 500]), scene=[("plate", [100, 100, 900, 900])]),
+                                   {"object": "tableware"}, {"visible": "empty_dishes", "food_boxes": []}])
+    assert job["items"] == []
+
+
+def test_single_food_crop_checked_for_peel(client, ollama):
+    job = analyse(client, ollama, [det(("food_waste", [100, 100, 600, 600])), {"waste_type_code": "fruit_peel"}])
+    assert job["items"][0]["waste_type_code"] == "fruit_peel"
+    assert len(ollama.requests) == 2

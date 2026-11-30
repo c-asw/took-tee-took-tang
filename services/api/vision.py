@@ -49,8 +49,9 @@ DETECT_SCHEMA: dict[str, Any] = {
     },
 }
 PLATE_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["visible", "bbox"],
-    "properties": {"visible": {"type": "string", "enum": ["edible_remains", "empty_dishes"]}, "bbox": _BOX},
+    "type": "object", "additionalProperties": False, "required": ["visible", "food_boxes"],
+    "properties": {"visible": {"type": "string", "enum": ["edible_remains", "empty_dishes"]},
+                   "food_boxes": {"type": "array", "maxItems": 6, "items": _BOX}},
 }
 PEEL_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["waste_type_code"],
@@ -66,10 +67,20 @@ DETECT_USER = (
     "context objects in `scene_objects`. Boxes are integer [left,top,right,bottom] on the 0..1000 grid. JSON only."
 )
 PLATE_USER = (
-    "Second view: the first pass found no waste but tableware is visible. Inspect every plate and bowl in the actual "
-    "pixels. Return visible=edible_remains with a tight 0..1000 box around the food, or visible=empty_dishes with "
-    "[0,0,0,0]. JSON only."
+    "Second view: inspect every plate and bowl in the actual pixels. Return visible=edible_remains or empty_dishes. "
+    "In food_boxes give a tight integer 0..1000 box around each separate cluster of leftover food. A box must cover "
+    "food pixels only, never the rim or empty part of a plate, cutlery or the table. Empty list for empty dishes. JSON only."
 )
+
+
+def food_union(reply: dict[str, Any]) -> list[float] | None:
+    """Edible remains on one plate become one box: the union of the valid food clusters."""
+    if reply.get("visible") != "edible_remains":
+        return None
+    boxes = [b for b in (normalize_box(r) for r in reply.get("food_boxes") or []) if b]
+    if not boxes:
+        return None
+    return [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]
 PEEL_USER = (
     "Second view of one cropped item that was predicted as food_waste. Decide whether it is a recognisable detached "
     "fruit skin (fruit_peel) or prepared food / other scraps (food_waste). JSON only."
@@ -219,15 +230,34 @@ class VisionPipeline:
             kept.append(item)
         items = kept
 
+        # A food box that is really the whole plate: ask once for a tight box around the edible remains.
+        plates = [s["bbox"] for s in scene if s["object_code"] in {"plate", "bowl"} and s["bbox"]]
+        loose_food = [i for i in items if i["waste_type_code"] == "food_waste"
+                      and any(iou(i["bbox"], p) > 0.7 for p in plates)]
+        if len(loose_food) == 1 and deadline - time.monotonic() > 8:
+            ts = time.monotonic()
+            try:
+                plate = await self._call(self.checks_prompt, PLATE_USER, full_b64, PLATE_SCHEMA, deadline, 200)
+                box = food_union(plate)
+                checks.append(f"food_box:{plate.get('visible')}")
+                target = loose_food[0]
+                area = (target["bbox"][2] - target["bbox"][0]) * (target["bbox"][3] - target["bbox"][1])
+                if (box and overlaps(box, target["bbox"])
+                        and (box[2] - box[0]) * (box[3] - box[1]) < 0.85 * area):
+                    target["bbox"] = box
+            except InvalidModelJSON:
+                checks.append("food_box:invalid")
+            timings["food_box_check"] = int((time.monotonic() - ts) * 1000)
+
         # Empty waste list with tableware: decide edible remains vs empty dishes on the full image.
         if not items and any(s["object_code"] in {"plate", "bowl", "utensil"} for s in scene) \
                 and deadline - time.monotonic() > 8:
             ts = time.monotonic()
             try:
-                plate = await self._call(self.checks_prompt, PLATE_USER, full_b64, PLATE_SCHEMA, deadline, 96)
-                box = normalize_box(plate.get("bbox"))
+                plate = await self._call(self.checks_prompt, PLATE_USER, full_b64, PLATE_SCHEMA, deadline, 200)
+                box = food_union(plate)
                 checks.append(f"plate:{plate.get('visible')}")
-                if plate.get("visible") == "edible_remains" and box:
+                if box:
                     items.append({"waste_type_code": "food_waste", "bbox": box, "model_waste_type_code": "food_waste"})
             except InvalidModelJSON:
                 checks.append("plate:invalid")
